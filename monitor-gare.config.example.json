@@ -59,6 +59,190 @@
       "enabled": false,
       "accessMode": "interactive",
       "url": "https://www.acquistinretepa.it"
+    },
+    {
+      "key": "atac",
+      "name": "ATAC",
+      "enabled": true,
+      "adapter": "portale-appalti",
+      "accessMode": "password",
+      "url": "https://atac.maggiolicloud.it/PortaleAppalti/it/homepage.wp",
+      "loginUrl": "https://atac.maggiolicloud.it/PortaleAppalti/it/ppgare_auth.wp",
+      "searchUrls": [
+        "https://atac.maggiolicloud.it/PortaleAppalti/it/ppgare_bandi_lista.wp",
+        "https://atac.maggiolicloud.it/PortaleAppalti/it/ppgare_avvisi_lista.wp"
+      ],
+      "allowedHosts": [
+        "atac.maggiolicloud.it"
+      ],
+      "documentHosts": [
+        "atac.maggiolicloud.it"
+      ],
+      "maxPages": 10
+    },
+    {
+      "key": "enea",
+      "name": "ENEA",
+      "enabled": true,
+      "adapter": "portale-appalti",
+      "accessMode": "password",
+      "url": "https://enea.ubuy.cineca.it/PortaleAppalti/it/homepage.wp",
+      "loginUrl": "https://enea.ubuy.cineca.it/PortaleAppalti/it/ppgare_auth.wp",
+      "searchUrls": [
+        "https://enea.ubuy.cineca.it/PortaleAppalti/it/ppgare_bandi_lista.wp",
+        "https://enea.ubuy.cineca.it/PortaleAppalti/it/ppgare_avvisi_lista.wp"
+      ],
+      "allowedHosts": [
+        "enea.ubuy.cineca.it"
+      ],
+      "documentHosts": [
+        "enea.ubuy.cineca.it"
+      ],
+      "maxPages": 10
+    },
+    {
+      "key": "unisannio",
+      "name": "UNI SANNIO",
+      "enabled": true,
+      "adapter": "portale-appalti",
+      "accessMode": "password",
+      "url": "https://e-procurement.unisannio.it/PortaleAppalti/it/homepage.wp",
+      "loginUrl": "https://e-procurement.unisannio.it/PortaleAppalti/it/ppgare_auth.wp",
+      "searchUrls": [
+        "https://e-procurement.unisannio.it/PortaleAppalti/it/ppgare_bandi_lista.wp",
+        "https://e-procurement.unisannio.it/PortaleAppalti/it/ppgare_avvisi_lista.wp"
+      ],
+      "allowedHosts": [
+        "e-procurement.unisannio.it"
+      ],
+      "documentHosts": [
+        "e-procurement.unisannio.it"
+      ],
+      "maxPages": 10
+    },
+    {
+      "key": "universitadeglistudidiferrara",
+      "name": "UNIVERSITÀ DEGLI STUDI DI FERRARA",
+      "enabled": true,
+      "adapter": "portale-appalti",
+      "accessMode": "password",
+      "url": "https://unife.ubuy.cineca.it/PortaleAppalti/it/homepage.wp",
+      "loginUrl": "https://unife.ubuy.cineca.it/PortaleAppalti/it/ppgare_auth.wp",
+      "searchUrls": [
+        "https://unife.ubuy.cineca.it/PortaleAppalti/it/ppgare_bandi_lista.wp",
+        "https://unife.ubuy.cineca.it/PortaleAppalti/it/ppgare_avvisi_lista.wp"
+      ],
+      "allowedHosts": [
+        "unife.ubuy.cineca.it"
+      ],
+      "documentHosts": [
+        "unife.ubuy.cineca.it"
+      ],
+      "maxPages": 10
+    },
+    {
+      "key": "universitadeglistudiditrieste",
+      "name": "UNIVERSITÀ DEGLI STUDI DI TRIESTE",
+      "enabled": true,
+      "adapter": "portale-appalti",
+      "accessMode": "password",
+      "url": "https://appalti.unityfvg.it/PortaleAppalti/it/homepage.wp",
+      "loginUrl": "https://appalti.unityfvg.it/PortaleAppalti/it/ppgare_auth.wp",
+      "searchUrls": [
+        "https://appalti.unityfvg.it/PortaleAppalti/it/ppgare_bandi_lista.wp",
+        "https://appalti.unityfvg.it/PortaleAppalti/it/ppgare_avvisi_lista.wp"
+      ],
+      "allowedHosts": [
+        "appalti.unityfvg.it"
+      ],
+      "documentHosts": [
+        "appalti.unityfvg.it"
+      ],
+      "maxPages": 10
+    },
+    {
+      "key": "universitadisalerno",
+      "name": "UNIVERSITÀ DI SALERNO",
+      "enabled": true,
+      "adapter": "portale-appalti",
+      "accessMode": "password",
+      "url": "https://unisa-appalti.maggiolicloud.it/PortaleAppalti/it/homepage.wp",
+      "loginUrl": "https://unisa-appalti.maggiolicloud.it/PortaleAppalti/it/ppgare_auth.wp",
+      "searchUrls": [
+        "https://unisa-appalti.maggiolicloud.it/PortaleAppalti/it/ppgare_bandi_lista.wp",
+        "https://unisa-appalti.maggiolicloud.it/PortaleAppalti/it/ppgare_avvisi_lista.wp"
+      ],
+      "allowedHosts": [
+        "unisa-appalti.maggiolicloud.it"
+      ],
+      "documentHosts": [
+        "unisa-appalti.maggiolicloud.it"
+      ],
+      "maxPages": 10
+    },
+    {
+      "key": "universitasapienza",
+      "name": "UNIVERSITÀ SAPIENZA",
+      "enabled": true,
+      "adapter": "portale-appalti",
+      "accessMode": "password",
+      "url": "https://uniroma1.ubuy.cineca.it/PortaleAppalti/it/homepage.wp",
+      "loginUrl": "https://uniroma1.ubuy.cineca.it/PortaleAppalti/it/ppgare_auth.wp",
+      "searchUrls": [
+        "https://uniroma1.ubuy.cineca.it/PortaleAppalti/it/ppgare_bandi_lista.wp",
+        "https://uniroma1.ubuy.cineca.it/PortaleAppalti/it/ppgare_avvisi_lista.wp"
+      ],
+      "allowedHosts": [
+        "uniroma1.ubuy.cineca.it"
+      ],
+      "documentHosts": [
+        "uniroma1.ubuy.cineca.it"
+      ],
+      "maxPages": 10
+    },
+    {
+      "key": "universitavanvitelli",
+      "name": "UNIVERSITÀ VANVITELLI",
+      "enabled": true,
+      "adapter": "portale-appalti",
+      "accessMode": "password",
+      "url": "https://unicampania.ubuy.cineca.it/PortaleAppalti/it/homepage.wp",
+      "loginUrl": "https://unicampania.ubuy.cineca.it/PortaleAppalti/it/ppgare_auth.wp",
+      "searchUrls": [
+        "https://unicampania.ubuy.cineca.it/PortaleAppalti/it/ppgare_bandi_lista.wp",
+        "https://unicampania.ubuy.cineca.it/PortaleAppalti/it/ppgare_avvisi_lista.wp"
+      ],
+      "allowedHosts": [
+        "unicampania.ubuy.cineca.it"
+      ],
+      "documentHosts": [
+        "unicampania.ubuy.cineca.it"
+      ],
+      "maxPages": 10
+    },
+    {
+      "key": "cittadellascienza",
+      "name": "CITTÀ DELLA SCIENZA",
+      "enabled": false,
+      "accessMode": "interactive",
+      "url": "https://cittadellascienza.acquistitelematici.it",
+      "notes": "Il portale indica identità digitale per gli utenti italiani; le credenziali tradizionali sono riservate ai casi previsti dal portale."
+    },
+    {
+      "key": "istitutoitalianoditecnologia",
+      "name": "ISTITUTO ITALIANO DI TECNOLOGIA",
+      "enabled": false,
+      "accessMode": "interactive",
+      "url": "https://iit.acquistitelematici.it",
+      "notes": "Il portale indica identità digitale per gli utenti italiani; le credenziali tradizionali sono riservate ai casi previsti dal portale."
+    },
+    {
+      "key": "portalecuc",
+      "name": "PORTALE C.U.C.",
+      "enabled": false,
+      "accessMode": "interactive",
+      "url": "https://associazioneconsortile.acquistitelematici.it",
+      "notes": "Il portale indica identità digitale per gli utenti italiani; le credenziali tradizionali sono riservate ai casi previsti dal portale."
     }
   ],
   "projectRef": "womgimfjiwkzyewtfiup"

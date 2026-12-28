@@ -62,3 +62,12 @@ test('CNR parser keeps protocol date distinct from publication and finds origina
   const detail=vm.runInContext('('+extractDetail.toString()+')()',context);
   assert.equal(detail.cig,'B123456789');assert.equal(detail.publicationRaw,'');assert.equal(detail.documents[0].url,'https://www.urp.cnr.it/system/files/bando.pdf');
 });
+test('Portale Appalti parser extracts procedure fields and removes temporary session parameters',async()=>{
+  const {extractPortaleAppaltiListing}=await import('../scripts/monitor/adapters.mjs');
+  const window=domino.createWindow('<div class="list-item"><div class="list-item-row"><label>Stazione appaltante :</label> Ente di prova</div><div class="list-item-row"><label>Titolo :</label> Fornitura di sensori</div><div class="list-item-row"><label>Data pubblicazione :</label> 28/12/2026</div><div class="list-item-row"><label>Data scadenza :</label> 15/01/2027 entro le 12:00</div><div class="list-item-row"><label>Riferimento procedura :</label> G123</div><a href="/PortaleAppalti/it/ppgare_bandi_lista.wp?actionPath=/ExtStr2/do/FrontEnd/Bandi/view.action&amp;codice=G123&amp;_csrf=temporary" title="Visualizza scheda">Visualizza scheda</a></div>','https://example.com/');
+  Object.getPrototypeOf(window.document.querySelectorAll('.list-item'))[Symbol.iterator]=Array.prototype[Symbol.iterator];
+  const context=vm.createContext(Object.assign(Object.create(window),{URL}));
+  const rows=vm.runInContext('('+extractPortaleAppaltiListing.toString()+')()',context);
+  assert.equal(rows.length,1);assert.equal(rows[0].titolo,'Fornitura di sensori');assert.equal(rows[0].num_rdo,'G123');
+  assert.equal(rows[0].publishedRaw,'28/12/2026');assert.equal(rows[0].sourceUrl.includes('_csrf'),false);
+});

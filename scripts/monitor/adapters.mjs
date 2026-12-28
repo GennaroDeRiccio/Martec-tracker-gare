@@ -54,7 +54,7 @@ export function extractCnrListing() {
 export function extractDetail() {
   const root = document.querySelector('main article') || document.querySelector('main') || document.body;
   const text = root.innerText || '';
-  const docs = [...root.querySelectorAll('a[href]')].filter(a => /\.(?:pdf|zip|docx?|xlsx?|p7m)(?:[?#]|$)|\/system\/files|\/sites\/default\/files\//i.test(a.href));
+  const docs = [...root.querySelectorAll('a[href]')].filter(a => /\.(?:pdf|zip|docx?|xlsx?|p7m)(?:[?#]|$)|\/system\/files|\/sites\/default\/files\/|downloadDocumento|download[^?#]*\.action/i.test(a.href));
   return {cig:text.match(/\bCIG\s*[:\-]?\s*([A-Z0-9]{10})\b/i)?.[1]?.toUpperCase() || '',
     publicationRaw:text.match(/(?:data (?:di )?pubblicazione|pubblicato il)[^\n]{0,60}/i)?.[0] || '',
     deadlineRaw:text.match(/(?:scadenza|termine (?:di presentazione|presentazione offerte))[^\n]{0,80}/i)?.[0] || '',
@@ -146,7 +146,8 @@ export async function collectFare({page, context, portal, credentials}) {
   for(const surface of [page,...page.frames().filter(frame => frame !== page.mainFrame())]) {
     const password = surface.locator('input[type="password"]').first();
     if(!await password.isVisible().catch(() => false)) continue;
-    const user = surface.locator('input[type="email"]:visible, input[name*="email" i]:visible, input[name*="username" i]:visible, input[type="text"]:visible').first();
+    const email = surface.locator('input[type="email"]:visible, input[autocomplete="username"]:visible, input[name*="email" i]:visible, input[name*="username" i]:visible');
+    const user = await email.count() ? email.first() : surface.locator('input[type="text"]:visible').first();
     await user.fill(credentials.username);
     await password.fill(credentials.password);
     const submit=surface.getByRole('button',{name:/accedi|login|sign in/i}).first();
@@ -155,9 +156,15 @@ export async function collectFare({page, context, portal, credentials}) {
     break;
   }
   if(!submitted) { await checkInteractive(page); throw new PortalError('layout','Modulo di accesso non riconosciuto'); }
-  await page.waitForURL(url => !url.pathname.includes('/login'), {timeout:20000}).catch(() => null);
+  await page.waitForFunction(()=>{
+    const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,30}(?:errat|non corrett|non valid)|invalid credentials|utente[^\n]{0,30}(?:inesistente|non trovato)/i.test(document.body.innerText);
+    return invalid || [...document.querySelectorAll('input[type="password"]')].every(el=>!el.getClientRects().length);
+  },null,{timeout:20000}).catch(()=>null);
   await checkInteractive(page);
-  if(await page.locator('input[type="password"]').isVisible().catch(() => false)) throw new PortalError('credentials','Accesso FareAppalti non riuscito: verificare le credenziali');
+  if(await page.locator('input[type="password"]').first().isVisible().catch(() => false)) {
+    const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,30}(?:errat|non corrett|non valid)|invalid credentials|utente[^\n]{0,30}(?:inesistente|non trovato)/i.test(await page.locator('body').innerText());
+    throw new PortalError(invalid ? 'credentials' : 'layout',invalid ? 'Credenziali rifiutate dal portale' : 'Accesso non confermato: modulo da verificare');
+  }
   await goto(page,portal.searchUrl,portal);
   const items = [];
   const visited = new Set();
@@ -197,5 +204,75 @@ export async function collectFare({page, context, portal, credentials}) {
 export async function collectPortal(options) {
   if(options.portal.adapter === 'cnr-public') return collectCnr(options);
   if(options.portal.adapter === 'fareappalti') return collectFare(options);
+  if(options.portal.adapter === 'portale-appalti') return collectPortaleAppalti(options);
   throw new PortalError('configuration','Collegamento automatico da configurare e verificare');
+}
+
+export function extractPortaleAppaltiListing() {
+  const compact=value=>String(value || '').replace(/\s+/g,' ').trim();
+  return [...document.querySelectorAll('.list-item')].map(card=>{
+    const fields={};
+    for(const row of card.querySelectorAll('.list-item-row')) {
+      const label=row.querySelector('label');if(!label) continue;
+      fields[compact(label.textContent).replace(/\s*:\s*$/,'').toLowerCase()]=compact(row.textContent.replace(label.textContent,''));
+    }
+    const link=[...card.querySelectorAll('a[href]')].find(a=>/visualizza scheda/i.test(a.textContent+' '+a.title) || /\/view\.action/i.test(a.href));
+    const titolo=fields.titolo || fields.oggetto;
+    if(!link || !titolo) return null;
+    const url=new URL(link.href);url.searchParams.delete('_csrf');url.searchParams.delete('JSESSIONID');
+    return {titolo,descrizione:titolo,sourceUrl:url.href,ente:fields['stazione appaltante'] || '',
+      num_rdo:fields['riferimento procedura'] || fields['codice gara'] || url.searchParams.get('codice') || '',
+      cig:fields.cig || '',tipologia:fields['tipologia appalto'] || '',publishedRaw:fields['data pubblicazione'] || '',
+      deadlineRaw:fields['data scadenza'] || '',importoRaw:fields.importo || '',sourceStatus:fields.stato || ''};
+  }).filter(Boolean);
+}
+export async function collectPortaleAppalti({page,portal,credentials,previous,following}) {
+  if(!credentials.username || !credentials.password) throw new PortalError('credentials','Credenziali del portale mancanti');
+  await goto(page,portal.loginUrl,portal);
+  const form=page.locator('form#loginForm');
+  await form.locator('input[name="username"]').waitFor({state:'visible',timeout:12000}).catch(()=>null);
+  if(!await form.locator('input[type="password"]').isVisible().catch(()=>false)) {
+    await checkInteractive(page);throw new PortalError('layout','Modulo di autenticazione non riconosciuto');
+  }
+  await form.locator('input[name="username"]').fill(credentials.username);
+  await form.locator('input[type="password"]').fill(credentials.password);
+  await form.locator('input[type="submit"]').click();
+  await page.waitForLoadState('networkidle',{timeout:15000}).catch(()=>null);
+  await checkInteractive(page);
+  if(await page.locator('form#loginForm input[type="password"]').isVisible().catch(()=>false)) throw new PortalError('credentials','Accesso al portale non riuscito');
+  const privateLists=await page.evaluate(()=>[...document.querySelectorAll('a[href]')]
+    .filter(a=>/invitat|mie gare|gare riservat|comunicazioni/i.test(a.textContent) && /\.wp(?:\?|$)/i.test(a.href)
+      && !/save|delete|remove|insert|submit|partecip|presenta|iscrivi|registra|logout|exit|invia/i.test(a.href))
+    .map(a=>a.href));
+  const lists=[...new Set([...(portal.searchUrls || [portal.searchUrl]),...privateLists])]
+    .filter(url=>url && (portal.allowedHosts || []).includes(new URL(url).hostname));
+  const rows=[],visited=new Set();let partial=false,pages=0;
+  for(const first of lists) {
+    await goto(page,first,portal);
+    for(let n=0;n<(portal.maxPages || 10);n++) {
+      await checkInteractive(page);
+      const batch=await page.evaluate(extractPortaleAppaltiListing);
+      const summary=await page.locator('.list-summary').innerText().catch(()=> '');
+      if(!batch.length && !/\b0\s+risultat|nessun/i.test(summary)) {partial=true;break;}
+      const stamp=page.url()+'|'+batch.map(t=>t.num_rdo || t.sourceUrl).join('|');
+      if(visited.has(stamp)) {partial=true;break;}visited.add(stamp);pages++;
+      rows.push(...batch.map(raw=>({...raw,portalKey:portal.key,portale:portal.name,publishedAt:italianDate(raw.publishedRaw),scadenza:italianDate(raw.deadlineRaw),base_asta:amount(raw.importoRaw)})));
+      const next=page.locator('a[rel="next"], a[title*="successiva" i], input[type="submit"][title*="successiva" i], button[title*="successiva" i]').first();
+      if(!await next.isVisible().catch(()=>false) || !await next.isEnabled().catch(()=>false)) break;
+      if(n+1 === (portal.maxPages || 10)) {partial=true;break;}
+      await next.click();await page.waitForLoadState('domcontentloaded');
+    }
+  }
+  const tenders=[...new Map(rows.map(row=>[row.sourceUrl,row])).values()];
+  for(const old of previous.filter(t=>following.has(t.id))) if(!tenders.some(t=>t.num_rdo && t.num_rdo === old.num_rdo || t.sourceUrl === old.sourceUrl)) tenders.push({...old});
+  let detailErrors=0;
+  for(const item of tenders) {
+    try {await goto(page,item.sourceUrl,portal);const details=await page.evaluate(extractDetail);
+      item.documents=details.documents;if(details.cig)item.cig=details.cig;
+      if(!item.scadenza)item.scadenza=italianDate(details.deadlineRaw);
+    } catch(error) {if(error.code === 'interactive')throw error;detailErrors++;}
+  }
+  return {tenders,pages,partial:partial || detailErrors>0 || !privateLists.length,
+    message:[partial ? 'Alcuni elenchi non sono stati letti completamente.' : '',detailErrors ? 'Alcune schede o allegati richiedono un nuovo controllo.' : '',
+      !privateLists.length ? 'Area riservata raggiunta; gli elenchi di inviti e comunicazioni devono ancora essere verificati.' : ''].filter(Boolean).join(' ')};
 }
