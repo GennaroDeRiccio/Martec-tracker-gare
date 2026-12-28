@@ -40,8 +40,10 @@ function allowed(url, portal) {
 }
 async function goto(page, url, portal) {
   if(portal.deadline && Date.now()+1000 >= portal.deadline) throw new PortalError('budget','Tempo del controllo esaurito');
-  const response = await page.goto(allowed(url, portal), {waitUntil:'domcontentloaded', timeout:Math.max(1,Math.min(45000,(portal.deadline || Infinity)-Date.now()-1000))});
+  const response = await page.goto(allowed(url, portal), {waitUntil:'commit', timeout:Math.max(1,Math.min(30000,(portal.deadline || Infinity)-Date.now()-1000))});
   if(response && !response.ok()) throw new PortalError('network', 'Il portale ha risposto con errore '+response.status());
+  await page.locator('body').waitFor({state:'attached',timeout:12000});
+  await page.waitForLoadState('domcontentloaded',{timeout:12000}).catch(()=>null);
   if(!(portal.allowedHosts || []).includes(new URL(page.url()).hostname)) throw new PortalError('interactive', 'Accesso esterno o identità digitale: gestione manuale');
   await checkInteractive(page);
 }
@@ -152,6 +154,18 @@ export function extractFareListing() {
     return lines[index].slice(label.length).replace(/^\s*:\s*/,'').trim() || lines[index+1] || '';
   };
   const cards = new Map();
+  for(const card of document.querySelectorAll('[data-slot="tender"]')) {
+    const link=card.querySelector('a[href*="/banca-dati/bando/"],a[href*="/banca-dati/esito/"]');
+    if(!link) continue;
+    const read=slot=>compact(card.querySelector(`[data-slot="${slot}"]`)?.textContent);
+    const code=decodeURIComponent(new URL(link.href).pathname.split('/').filter(Boolean).at(-1));
+    const field=slot=>read(slot).replace(/^(?:Pubblicazione|Termine|Importo|CIG|COD\.)\s*:?\s*/i,'');
+    cards.set(code,{num_rdo:code,titolo:read('tender-procedure-name') || code,descrizione:read('tender-procedure-name'),
+      ente:read('tender-organization'),sourceUrl:link.href,cig:field('tender-cig').match(/\b[A-Z0-9]{10}\b/i)?.[0] || '',
+      pubblicazioneRaw:field('tender-publication'),scadenzaRaw:field('tender-expires'),importoRaw:field('tender-amount'),
+      tipologia:read('tender-procedure-type')});
+  }
+  if(cards.size) return [...cards.values()];
   for(const node of document.querySelectorAll('body *')) {
     if(node.children.length || !/^COD\.\s*[A-Z0-9-]+/i.test(compact(node.textContent))) continue;
     let card = node;
@@ -172,7 +186,7 @@ export function extractFareListing() {
   }
   return [...cards.values()];
 }
-export async function collectFare({page, context, portal, credentials,previous=[]}) {
+export async function collectFare({page, context, portal, credentials,previous=[],following=new Set()}) {
   if(!credentials.username || !credentials.password) throw new PortalError('credentials','Credenziali FareAppalti mancanti nella sezione Portali');
   await goto(page,portal.loginUrl,portal);
   await page.locator('input[type="password"]').first().waitFor({state:'visible',timeout:15000}).catch(() => null);
@@ -208,12 +222,24 @@ export async function collectFare({page, context, portal, credentials,previous=[
   for(; pages < (portal.maxPages || 20); pages++) {
     if(Date.now() >= (portal.deadline || Infinity)-5000) {more=true;break;}
     await checkInteractive(page);
-    await page.waitForFunction(() => /COD\.\s*[A-Z0-9-]+|nessun (?:bando|risultato)/i.test(document.body.innerText), null, {timeout:20000});
+    await page.waitForFunction(() => document.querySelector('[data-slot="tender"] a[href*="/banca-dati/bando/"], [data-slot="tender"] a[href*="/banca-dati/esito/"]') || /COD\.\s*[A-Z0-9-]+|nessun (?:bando|risultato)/i.test(document.body.innerText), null, {timeout:20000});
     const batch = await page.evaluate(extractFareListing);
     if(!batch.length && !/nessun (?:bando|risultato)/i.test(await page.locator('body').innerText())) throw new PortalError('layout','Elenco bandi non riconosciuto');
     const stamp = batch.map(item => item.num_rdo).join('|');
-    if(visited.has(stamp)) throw new PortalError('layout','Paginazione FareAppalti non avanzata');
+    if(visited.has(stamp)) {more=true;break;}
     visited.add(stamp); items.push(...batch);
+    if(await page.locator('[data-slot="tender"]').count()) {
+      more=!/Nessun risultato aggiuntivo/i.test(await page.locator('body').innerText());
+      if(!more)break;
+      if(pages+1 === (portal.maxPages || 20))break;
+      await page.locator('[data-slot="tender"]').last().scrollIntoViewIfNeeded();
+      await page.evaluate(()=>window.scrollBy(0,window.innerHeight));
+      await page.waitForFunction(known=>{
+        const links=[...document.querySelectorAll('[data-slot="tender"] a[href*="/banca-dati/bando/"], [data-slot="tender"] a[href*="/banca-dati/esito/"]')];
+        return links.some(a=>!known.includes(a.href)) || /Nessun risultato aggiuntivo/i.test(document.body.innerText);
+      },batch.map(t=>t.sourceUrl),{timeout:12000}).catch(()=>null);
+      continue;
+    }
     const next = page.locator('a[rel="next"], button[aria-label="Next page"], button[aria-label="Pagina successiva"], a:has-text("Successiva")').first();
     more = await next.isVisible().catch(() => false) && await next.isEnabled().catch(() => false);
     if(!more) break;
@@ -222,17 +248,20 @@ export async function collectFare({page, context, portal, credentials,previous=[
   }
   const tenders = [];
   let detailErrors = 0;
-  for(const raw of items) {
-    const item = {...raw, portalKey:portal.key, portale:portal.name, publishedAt:italianDate(raw.pubblicazioneRaw),
-      scadenza:italianDate(raw.scadenzaRaw), base_asta:amount(raw.importoRaw)};
+  for(const old of previous.filter(t=>following.has(t.id))) if(!items.some(t=>t.num_rdo===old.num_rdo)) items.push({...old});
+  for(const raw of [...new Map(items.map(t=>[t.num_rdo,t])).values()]) {
+    const item = {...raw, portalKey:portal.key, portale:portal.name, publishedAt:italianDate(raw.pubblicazioneRaw) || raw.publishedAt,
+      scadenza:italianDate(raw.scadenzaRaw) || raw.scadenza, base_asta:raw.importoRaw ? amount(raw.importoRaw) : raw.base_asta};
     if(Date.now() >= (portal.deadline || Infinity)-5000) {
       const old=previous.find(row=>row.num_rdo === item.num_rdo);item.documents=old?.documents || [];item.detailsPending=true;
       detailErrors++;tenders.push(item);continue;
     }
     try {
       await goto(page,item.sourceUrl,portal);
+      await page.waitForFunction(()=>document.querySelector('[data-slot="tender-procedure-name"]') || /CIG|Pubblicazione|Documenti del bando/i.test(document.body.innerText),null,{timeout:12000});
       const details = await page.evaluate(extractDetail);
       item.documents = details.documents;
+      if(!details.documents.length) {item.detailsPending=true;detailErrors++;}
       if(details.cig) item.cig = details.cig;
     } catch(error) { if(error.code === 'interactive') throw error; detailErrors++; }
     tenders.push(item);

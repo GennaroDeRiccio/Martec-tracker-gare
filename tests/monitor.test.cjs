@@ -105,8 +105,8 @@ test('CNR resumes an incomplete crawl after checking new front pages',async() =>
   const a={titolo:'Sensori A',sourceUrl:base+'/node/1'}, b={titolo:'Sensori B',sourceUrl:base+'/node/2'}, c={titolo:'Sensori C',sourceUrl:base+'/node/3'};
   const lists={[list]:{rows:[a],next:'/gare?page=1'},[base+'/gare?page=1']:{rows:[b],next:'/gare?page=2'},[resume]:{rows:[c],next:''}};
   let url='';const visits=[];
-  const locator=selector=>({count:async()=>0,isVisible:async()=>false,innerText:async()=> 'CNR',first(){return this;},getAttribute:async()=>lists[url]?.next || ''});
-  const page={url:()=>url,locator,goto:async next=>{url=next;visits.push(next);return {ok:()=>true};},
+  const locator=selector=>({waitFor:async()=>{},count:async()=>0,isVisible:async()=>false,innerText:async()=> 'CNR',first(){return this;},getAttribute:async()=>lists[url]?.next || ''});
+  const page={url:()=>url,locator,waitForLoadState:async()=>{},goto:async next=>{url=next;visits.push(next);return {ok:()=>true};},
     evaluate:async fn=>fn.name==='extractCnrListing' ? lists[url].rows : {cig:'',deadlineRaw:'',publicationRaw:'',documents:[]}};
   const result=await collectCnr({page,portal:{key:'cnr',name:'CNR',searchUrl:list,allowedHosts:['www.urp.cnr.it'],maxPages:4},
     previous:[a,b],following:new Set(),previousRun:{nextPage:resume,coverageComplete:false}});

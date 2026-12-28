@@ -111,3 +111,13 @@ test('visible anti-bot challenges stop a portal before credential entry',async()
   const page={locator(selector){assert.match(selector,/frc-captcha/);return challenge;}};
   await assert.rejects(checkInteractive(page),error=>error.code==='interactive');
 });
+test('current FareAppalti cards retain real detail links and labelled fields',async()=>{
+  const {extractFareListing}=await import('../scripts/monitor/adapters.mjs');
+  const window=domino.createWindow('<div data-slot="tender"><span data-slot="tender-procedure-name">Fornitura di sensori</span><div data-slot="tender-organization">CNR</div><div data-slot="tender-cig">CIG B123456789</div><div data-slot="tender-publication">Pubblicazione 28/12/2026</div><div data-slot="tender-expires">Termine 15/01/2027 12:00</div><div data-slot="tender-amount">€ 1.500,00</div><a href="/banca-dati/bando/ABC123?id=42">Vedi dettagli</a></div>','https://app.fareappalti.it/');
+  Object.getPrototypeOf(window.document.querySelectorAll('div'))[Symbol.iterator]=Array.prototype[Symbol.iterator];
+  const context=vm.createContext(Object.assign(Object.create(window),{URL}));
+  const rows=vm.runInContext('('+extractFareListing.toString()+')()',context);
+  assert.equal(rows.length,1);assert.equal(rows[0].num_rdo,'ABC123');assert.equal(rows[0].titolo,'Fornitura di sensori');
+  assert.equal(rows[0].cig,'B123456789');assert.equal(rows[0].scadenzaRaw,'15/01/2027 12:00');
+  assert.equal(rows[0].sourceUrl,'https://app.fareappalti.it/banca-dati/bando/ABC123?id=42');
+});

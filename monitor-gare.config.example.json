@@ -22,7 +22,7 @@
       "accessMode": "password",
       "url": "https://app.fareappalti.it",
       "loginUrl": "https://app.fareappalti.it/login",
-      "searchUrl": "https://mail.fareappalti.it",
+      "searchUrl": "https://app.fareappalti.it/banca-dati/ricerca/",
       "allowedHosts": [
         "app.fareappalti.it",
         "mail.fareappalti.it",

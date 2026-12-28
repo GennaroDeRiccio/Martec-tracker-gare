@@ -1,0 +1,69 @@
+# Attivazione monitor — 28 dicembre 2026
+
+## Stato verificato
+
+- Il progetto effettivo è `womgimfjiwkzyewtfiup`, Martec-Tracker-Gare, organizzazione Martec s.r.l., piano Free.
+- Il connettore Supabase della chat continua a vedere un altro account. È stata trovata una via operativa tramite **CUA nativo Safari**: `cua.getApp("Safari")`. Il browser connector non è disponibile; l’app Codex non è controllabile. Non ripetere istruzioni di riconnessione all’utente: Safari ha già consentito di procedere.
+- SQL Editor: creati `public.monitor_data` e bucket privato `monitor-documents`. Verifiche in lettura riuscite: RLS true, anon SELECT negato, authenticated SELECT consentito e INSERT/UPDATE/DELETE negati, bucket private true, limite file 10485760, nessun’altra policy su storage.objects.
+- Inventario cloud: 24 portali; solo nomi, URL e presenza credenziali letti. Inventario locale riservato in `.local-backups/monitor-portals-inventory-20261228.json`, escluso da Git. Nessun valore username/password estratto.
+- Un URL di portale era un link di recupero temporaneo: non riutilizzare query string/token. `portalUrl()` elimina query/hash e normalizza recover.wp al login per i metadati del monitor.
+
+## Pubblicazione
+
+Repository: https://github.com/GennaroDeRiccio/Martec-tracker-gare
+
+Sito: https://gennarodericcio.github.io/Martec-tracker-gare/
+
+- Commit iniziale attivazione `bf3e3620a8c430b535246076b21c5214c91f4727`: dashboard e scanner isolato, 17 test, workflow. Pages build riuscita; HTML online verificato con i nuovi script.
+- Commit `71724c1e875817bfdd010b25e85c1e57541c00e3`: adattatore Portale Appalti/UBUY su otto istanze, verifica migliorata del login FareAppalti, esclusione dei tre portali DigitalPA che indicano identità digitale per utenze italiane. 18 test passati prima della pubblicazione.
+- La cartella iniziale non è un repository Git. Clone di confronto in `/tmp/martec-monitor-activation` (contiene un commit locale equivalente al primo, con SHA diversa). `git push` fallisce per DNS nell’ambiente; pubblicazione effettuata con API Git Data di GitHub (`gh api`, tree + commit + aggiornamento ref senza force), senza sovrascrivere cambiamenti remoti concorrenti.
+- Il workflow era `disabled_inactivity`; riattivato solo dopo la pubblicazione del nuovo scanner. Orari 9, 13, 17 Europe/Rome. Attenzione: GitHub può nuovamente disattivare workflow di repository pubblici inattivi; l’interfaccia segnala controlli mancanti dopo 90 minuti di tolleranza.
+
+## Prove reali
+
+Prima esecuzione: https://github.com/GennaroDeRiccio/Martec-tracker-gare/actions/runs/52310406255
+
+- Limite di prova: due pagine per portale.
+- CNR: 15 procedure raccolte e salvate, stato partial.
+- FareAppalti: stato error, codice credentials. La prima versione giudicava il login dalla presenza del campo password; nel commit successivo la verifica è stata migliorata per attendere l’esito e distinguere un rifiuto esplicito da un modulo non completato.
+- Gli altri portali erano pending, MePA escluso.
+- Il job conclude failure perché esiste un errore/copertura parziale; il salvataggio dei dati è comunque riuscito.
+
+Seconda esecuzione: https://github.com/GennaroDeRiccio/Martec-tracker-gare/actions/runs/52314671294
+
+Interrotta dopo aver rilevato timeout ripetuti. Il commit successivo ha introdotto il limite di due minuti per portale e il salvataggio dopo ogni fonte.
+
+Terza esecuzione: https://github.com/GennaroDeRiccio/Martec-tracker-gare/actions/runs/52317017809
+
+Interrotta dopo il salvataggio della ricognizione e dopo aver individuato sulle pagine reali un blocco CAPTCHA non ancora riconosciuto. Le prime fonti sono state salvate correttamente grazie ai checkpoint.
+
+Quarta esecuzione mirata `52318682295`: annullata prima della raccolta, sostituita dalla configurazione che esclude i portali interattivi verificati.
+
+Quinta esecuzione: https://github.com/GennaroDeRiccio/Martec-tracker-gare/actions/runs/52318958064
+
+Avviata sul commit `be22fec104754a25f2bafd494ea127e2721d9a9a`, limite due pagine. Ultimo checkpoint verificato: ATAC excluded e CNR partial, 15 procedure. Verificare esito FareAppalti e START prima di dichiarare gli accessi funzionanti.
+
+## Pubblicazioni successive
+
+- `31a211996592c8fc24f441e6e6a29c7ca785a29d`: checkpoint per portale, limite temporale, ricognizione anonima, aggiornamento frontend per versione. 20 test.
+- `c7d12df4181221433e939c2e1df4939f634e7ae9`: adattatore START sulla pagina reale `/index/index`, conservazione dell’ora nelle scadenze, timeout espliciti e diagnostica limitata al numero di riga sorgente. 21 test.
+- `be22fec104754a25f2bafd494ea127e2721d9a9a`: riconoscimento CAPTCHA visibile prima dell’inserimento credenziali; esclusione delle otto istanze Portale Appalti/UBUY verificate. 22 test e regressioni cloud sync passati.
+
+## Copertura verificata
+
+- CNR: raccolta effettiva di 15 procedure; recupero ancora parziale per il limite di prova. Non confondere gli atti pubblicati con gare ancora aperte.
+- FareAppalti e START: adattatori pubblicati, prove di accesso in corso. Non dichiararli operativi prima dell’esito.
+- Gestione manuale: MePA, Città della Scienza, IIT, C.U.C.; inoltre ATAC, ENEA, UniSannio, Ferrara, Trieste, Salerno, Sapienza, Vanvitelli. Tutte le otto pagine Portale Appalti/UBUY mostrano `.frc-captcha` nel dialogo iniziale. Diverse dichiarano anche identità digitale obbligatoria. Nessuna verifica anti-bot è stata risolta o aggirata.
+- Da integrare: AQP, ASI, EAV, EmPULIA, Governatorato, Italo, NTT DATA, ST, SINTEL. La ricognizione anonima non conta come raccolta gare.
+- ASI verificato anche tramite Safari: elenco pubblico Net4market con sette procedure, pulsante a lente per la scheda, link diretto copiabile e allegati. È ancora da implementare il relativo adattatore; nessun login manuale effettuato.
+
+## Verifica visiva
+
+Dashboard desktop e scheda CNR controllate in Safari sulla demo locale; modalità responsive 402×874 leggibile, poi ripristinata. I dati della demo non sono stati salvati nel database. L’interfaccia rimane provvisoria: redesign generale e mockup da approvare dopo le funzioni.
+
+## Prossimi passi
+
+1. Verificare esito della quinta esecuzione e leggere solo diagnostica sanificata; mai stampare ambienti, valori input o payload completo.
+2. Completare gli adattatori rimanenti sulle strutture reali; non considerare il pulsante SPID opzionale un obbligo.
+3. Per EmPULIA la pagina pubblica mostra anche IDAZIENDA oltre a username e password: verificare quali dati sono effettivamente richiesti prima di chiedere informazioni all’utente.
+4. Rendicontare copertura e impedimenti portale per portale; evitare affermazioni di integrazione completa delle 24 fonti.
