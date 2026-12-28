@@ -46,6 +46,8 @@ async function goto(page, url, portal) {
   await checkInteractive(page);
 }
 export async function checkInteractive(page) {
+  const challenges = page.locator('.frc-captcha, .g-recaptcha:not([data-size="invisible"]), .h-captcha:not([data-size="invisible"]), iframe[src*="recaptcha"]:not([src*="size=invisible"]), iframe[src*="hcaptcha"], input[name*="captcha" i]:not([type="hidden"])');
+  for(let i=0;i<await challenges.count();i++) if(await challenges.nth(i).isVisible()) throw new PortalError('interactive','Verifica anti-bot richiesta: gestione manuale');
   const otp = page.locator('input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="verification" i]');
   for(let i=0; i<await otp.count(); i++) if(await otp.nth(i).isVisible()) throw new PortalError('interactive', 'Il portale richiede un codice o una conferma: gestione manuale');
   const body = await page.locator('body').innerText();

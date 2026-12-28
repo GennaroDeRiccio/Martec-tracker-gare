@@ -105,3 +105,9 @@ test('START parser reads the real table structure and retains the deadline time'
   assert.equal(rows[0].sourceUrl,'https://start.toscana.it/sourcing/tenders/resume/id/42');
   assert.equal(italianDate('15/01/2027 entro le 12:00'),'2027-01-15T12:00:00');
 });
+test('visible anti-bot challenges stop a portal before credential entry',async()=>{
+  const {checkInteractive}=await import('../scripts/monitor/adapters.mjs');
+  const challenge={count:async()=>1,nth(){return this;},isVisible:async()=>true};
+  const page={locator(selector){assert.match(selector,/frc-captcha/);return challenge;}};
+  await assert.rejects(checkInteractive(page),error=>error.code==='interactive');
+});

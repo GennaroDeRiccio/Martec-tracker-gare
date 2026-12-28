@@ -63,9 +63,9 @@
     {
       "key": "atac",
       "name": "ATAC",
-      "enabled": true,
+      "enabled": false,
       "adapter": "portale-appalti",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://atac.maggiolicloud.it/PortaleAppalti/it/homepage.wp",
       "loginUrl": "https://atac.maggiolicloud.it/PortaleAppalti/it/ppgare_auth.wp",
       "searchUrls": [
@@ -78,14 +78,15 @@
       "documentHosts": [
         "atac.maggiolicloud.it"
       ],
-      "maxPages": 10
+      "maxPages": 10,
+      "notes": "Verificato il 28/12/2026: il portale presenta una verifica anti-bot interattiva; gestione manuale come richiesto."
     },
     {
       "key": "enea",
       "name": "ENEA",
-      "enabled": true,
+      "enabled": false,
       "adapter": "portale-appalti",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://enea.ubuy.cineca.it/PortaleAppalti/it/homepage.wp",
       "loginUrl": "https://enea.ubuy.cineca.it/PortaleAppalti/it/ppgare_auth.wp",
       "searchUrls": [
@@ -98,14 +99,15 @@
       "documentHosts": [
         "enea.ubuy.cineca.it"
       ],
-      "maxPages": 10
+      "maxPages": 10,
+      "notes": "Verificato il 28/12/2026: il portale presenta una verifica anti-bot interattiva; gestione manuale come richiesto."
     },
     {
       "key": "unisannio",
       "name": "UNI SANNIO",
-      "enabled": true,
+      "enabled": false,
       "adapter": "portale-appalti",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://e-procurement.unisannio.it/PortaleAppalti/it/homepage.wp",
       "loginUrl": "https://e-procurement.unisannio.it/PortaleAppalti/it/ppgare_auth.wp",
       "searchUrls": [
@@ -118,14 +120,15 @@
       "documentHosts": [
         "e-procurement.unisannio.it"
       ],
-      "maxPages": 10
+      "maxPages": 10,
+      "notes": "Verificato il 28/12/2026: il portale presenta una verifica anti-bot interattiva; gestione manuale come richiesto."
     },
     {
       "key": "universitadeglistudidiferrara",
       "name": "UNIVERSITÀ DEGLI STUDI DI FERRARA",
-      "enabled": true,
+      "enabled": false,
       "adapter": "portale-appalti",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://unife.ubuy.cineca.it/PortaleAppalti/it/homepage.wp",
       "loginUrl": "https://unife.ubuy.cineca.it/PortaleAppalti/it/ppgare_auth.wp",
       "searchUrls": [
@@ -138,14 +141,15 @@
       "documentHosts": [
         "unife.ubuy.cineca.it"
       ],
-      "maxPages": 10
+      "maxPages": 10,
+      "notes": "Verificato il 28/12/2026: il portale presenta una verifica anti-bot interattiva; gestione manuale come richiesto."
     },
     {
       "key": "universitadeglistudiditrieste",
       "name": "UNIVERSITÀ DEGLI STUDI DI TRIESTE",
-      "enabled": true,
+      "enabled": false,
       "adapter": "portale-appalti",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://appalti.unityfvg.it/PortaleAppalti/it/homepage.wp",
       "loginUrl": "https://appalti.unityfvg.it/PortaleAppalti/it/ppgare_auth.wp",
       "searchUrls": [
@@ -158,14 +162,15 @@
       "documentHosts": [
         "appalti.unityfvg.it"
       ],
-      "maxPages": 10
+      "maxPages": 10,
+      "notes": "Verificato il 28/12/2026: il portale presenta una verifica anti-bot interattiva; gestione manuale come richiesto."
     },
     {
       "key": "universitadisalerno",
       "name": "UNIVERSITÀ DI SALERNO",
-      "enabled": true,
+      "enabled": false,
       "adapter": "portale-appalti",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://unisa-appalti.maggiolicloud.it/PortaleAppalti/it/homepage.wp",
       "loginUrl": "https://unisa-appalti.maggiolicloud.it/PortaleAppalti/it/ppgare_auth.wp",
       "searchUrls": [
@@ -178,14 +183,15 @@
       "documentHosts": [
         "unisa-appalti.maggiolicloud.it"
       ],
-      "maxPages": 10
+      "maxPages": 10,
+      "notes": "Verificato il 28/12/2026: il portale presenta una verifica anti-bot interattiva; gestione manuale come richiesto."
     },
     {
       "key": "universitasapienza",
       "name": "UNIVERSITÀ SAPIENZA",
-      "enabled": true,
+      "enabled": false,
       "adapter": "portale-appalti",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://uniroma1.ubuy.cineca.it/PortaleAppalti/it/homepage.wp",
       "loginUrl": "https://uniroma1.ubuy.cineca.it/PortaleAppalti/it/ppgare_auth.wp",
       "searchUrls": [
@@ -198,14 +204,15 @@
       "documentHosts": [
         "uniroma1.ubuy.cineca.it"
       ],
-      "maxPages": 10
+      "maxPages": 10,
+      "notes": "Verificato il 28/12/2026: il portale presenta una verifica anti-bot interattiva; gestione manuale come richiesto."
     },
     {
       "key": "universitavanvitelli",
       "name": "UNIVERSITÀ VANVITELLI",
-      "enabled": true,
+      "enabled": false,
       "adapter": "portale-appalti",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://unicampania.ubuy.cineca.it/PortaleAppalti/it/homepage.wp",
       "loginUrl": "https://unicampania.ubuy.cineca.it/PortaleAppalti/it/ppgare_auth.wp",
       "searchUrls": [
@@ -218,7 +225,8 @@
       "documentHosts": [
         "unicampania.ubuy.cineca.it"
       ],
-      "maxPages": 10
+      "maxPages": 10,
+      "notes": "Verificato il 28/12/2026: il portale presenta una verifica anti-bot interattiva; gestione manuale come richiesto."
     },
     {
       "key": "cittadellascienza",
