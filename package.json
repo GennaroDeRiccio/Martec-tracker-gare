@@ -1,0 +1,15 @@
+{
+  "name": "martec-monitor-gare",
+  "private": true,
+  "version": "2.0.0",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test tests/monitor.test.cjs tests/monitor-ui.test.cjs && node tests/cloud-sync.test.cjs",
+    "monitor": "node scripts/monitor-gare-scanner.mjs --force",
+    "preview": "node scripts/monitor-preview.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "domino": "2.1.9"
+  }
+}

@@ -1,0 +1,201 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const M = require('../../monitor-core.js');
+
+export class PortalError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+export function italianDate(value) {
+  const iso = String(value || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  if(iso) return iso[1];
+  const date = String(value || '').match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})\b/);
+  return date ? `${date[3]}-${date[2].padStart(2,'0')}-${date[1].padStart(2,'0')}` : '';
+}
+export function amount(value) {
+  const number = String(value || '').replace(/[^\d.,-]/g,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.');
+  return Number(number) || 0;
+}
+function allowed(url, portal) {
+  const safe = M.safeUrl(url);
+  if(!safe || !(portal.allowedHosts || []).includes(new URL(safe).hostname)) throw new PortalError('configuration', 'Indirizzo del portale da verificare');
+  return safe;
+}
+async function goto(page, url, portal) {
+  const response = await page.goto(allowed(url, portal), {waitUntil:'domcontentloaded', timeout:45000});
+  if(response && !response.ok()) throw new PortalError('network', 'Il portale ha risposto con errore '+response.status());
+  if(!(portal.allowedHosts || []).includes(new URL(page.url()).hostname)) throw new PortalError('interactive', 'Accesso esterno o identità digitale: gestione manuale');
+  await checkInteractive(page);
+}
+export async function checkInteractive(page) {
+  const otp = page.locator('input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="verification" i]');
+  for(let i=0; i<await otp.count(); i++) if(await otp.nth(i).isVisible()) throw new PortalError('interactive', 'Il portale richiede un codice o una conferma: gestione manuale');
+  const body = await page.locator('body').innerText();
+  const password = await page.locator('input[type="password"]').first().isVisible().catch(() => false);
+  const loginRoute=/login|auth\.wp|signin|\/sso(?:\/|$)/i.test(page.url());
+  if(!password && loginRoute && /entra con spid|accedi con spid|accedi con cie|conferma (?:l.accesso|sull.app)|verifica di essere umano/i.test(body)) {
+    throw new PortalError('interactive', 'Il portale richiede identità digitale o conferma interattiva: gestione manuale');
+  }
+}
+
+// Functions passed to Playwright are also used against saved HTML fixtures in tests.
+export function extractCnrListing() {
+  const compact = value => String(value || '').replace(/\s+/g,' ').trim();
+  return [...document.querySelectorAll('table tbody tr')].map(row => {
+    const cell = row.querySelector('td:last-child');
+    const link = cell?.querySelector('a[href]');
+    if(!link) return null;
+    const body = compact(cell.textContent).replace(/^Apri il documento\s*/i,'');
+    const title = compact([...cell.querySelectorAll('p')].map(p => p.textContent).join(' ')) || body;
+    return {titolo:title, descrizione:body, sourceUrl:link.href,
+      protocolDateRaw:body.match(/\bdel\s+(\d{1,2}[-/]\d{1,2}[-/]\d{4})/)?.[1] || '',
+      num_rdo:'', ente:'CNR', tipologia:/affidamento diretto/i.test(body) ? 'Affidamento diretto' : 'Procedura di gara'};
+  }).filter(Boolean);
+}
+export function extractDetail() {
+  const root = document.querySelector('main article') || document.querySelector('main') || document.body;
+  const text = root.innerText || '';
+  const docs = [...root.querySelectorAll('a[href]')].filter(a => /\.(?:pdf|zip|docx?|xlsx?|p7m)(?:[?#]|$)|\/system\/files|\/sites\/default\/files\//i.test(a.href));
+  return {cig:text.match(/\bCIG\s*[:\-]?\s*([A-Z0-9]{10})\b/i)?.[1]?.toUpperCase() || '',
+    publicationRaw:text.match(/(?:data (?:di )?pubblicazione|pubblicato il)[^\n]{0,60}/i)?.[0] || '',
+    deadlineRaw:text.match(/(?:scadenza|termine (?:di presentazione|presentazione offerte))[^\n]{0,80}/i)?.[0] || '',
+    documents:[...new Map(docs.map(a => [a.href,{name:(a.innerText || a.title || 'Documento').trim(),url:a.href}])).values()]};
+}
+export async function collectCnr({page, portal, previous, following, previousRun}) {
+  let url = portal.searchUrl;
+  let partial = false;
+  let pages = 0;
+  const rows = [];
+  const visited = new Set();
+  const known = new Set(previous.map(item => item.sourceUrl));
+  let knownPages = 0;
+  let resumed = false;
+  const resumeUrl=previousRun?.nextPage || '';
+  while(url && pages < (portal.maxPages || 25)) {
+    if(visited.has(url)) throw new PortalError('layout', 'Paginazione ripetuta: controllo incompleto');
+    visited.add(url);
+    await goto(page,url,portal);
+    const items = await page.evaluate(extractCnrListing);
+    if(!items.length) throw new PortalError('layout', 'Elenco CNR non riconosciuto: controllo da verificare');
+    rows.push(...items.map(item => ({...item, portale:portal.name, portalKey:portal.key,
+      protocolDate:italianDate(item.protocolDateRaw),publishedAt:''})));
+    pages++;
+    knownPages = items.every(item => known.has(item.sourceUrl)) ? knownPages+1 : 0;
+    url = await page.locator('a[rel="next"]').first().getAttribute('href').then(href => href ? new URL(href,page.url()).href : '').catch(() => '');
+    if(knownPages >= 2 && previous.length && !resumed) {
+      if(resumeUrl && !visited.has(resumeUrl)) { url=resumeUrl; resumed=true; knownPages=0; }
+      else if(!resumeUrl && previousRun?.coverageComplete) { url=''; break; }
+    }
+  }
+  partial = !!url;
+  const unique = [...new Map(rows.map(row => [row.sourceUrl,row])).values()];
+  // Followed procedures are always revisited, even when they leave the first pages.
+  for(const item of previous.filter(item => following.has(item.id))) if(!unique.some(row => row.sourceUrl === item.sourceUrl)) unique.push({...item});
+  let detailErrors = 0;
+  for(const item of unique) {
+    try {
+      await goto(page,item.sourceUrl,portal);
+      const detail = await page.evaluate(extractDetail);
+      Object.assign(item, detail, {scadenza:italianDate(detail.deadlineRaw),publishedAt:italianDate(detail.publicationRaw)});
+      item.documents = item.documents.filter(d => M.safeUrl(d.url));
+    } catch(error) {
+      if(error.code === 'interactive') throw error;
+      detailErrors++;
+      // Do not turn a failed detail read into deletion of previously known fields.
+      const old = previous.find(row => row.sourceUrl === item.sourceUrl);
+      if(old) Object.assign(item,{documents:old.documents || [], scadenza:old.scadenza, cig:old.cig});
+    }
+  }
+  return {tenders:unique, partial:partial || detailErrors > 0, pages,nextPage:url,coverageComplete:!url,
+    message:partial ? 'Raggiunto il limite di pagine: copertura parziale, ampliare o verificare la ricerca.' : detailErrors ? `${detailErrors} schede non leggibili: riprovare al prossimo controllo.` : ''};
+}
+
+export function extractFareListing() {
+  const compact = value => String(value || '').replace(/\s+/g,' ').trim();
+  const linesOf = value => String(value || '').split('\n').map(compact).filter(Boolean);
+  const after = (lines,label) => {
+    const index = lines.findIndex(line => line.toLowerCase().startsWith(label.toLowerCase()));
+    if(index < 0) return '';
+    return lines[index].slice(label.length).replace(/^\s*:\s*/,'').trim() || lines[index+1] || '';
+  };
+  const cards = new Map();
+  for(const node of document.querySelectorAll('body *')) {
+    if(node.children.length || !/^COD\.\s*[A-Z0-9-]+/i.test(compact(node.textContent))) continue;
+    let card = node;
+    for(let depth=0; depth<10 && card.parentElement; depth++) {
+      card = card.parentElement;
+      if(/Stazione appaltante/i.test(card.innerText) && /Termine/i.test(card.innerText)) break;
+    }
+    const lines = linesOf(card.innerText);
+    const code = card.innerText.match(/COD\.\s*([A-Z0-9-]+)/i)?.[1];
+    if(!code || cards.has(code)) continue;
+    const title = lines.find(line => /^PROCEDURA|^AVVISO|^BANDO|^AFFIDAMENTO|^GARA/i.test(line)) || lines.find(line => line.length > 30) || code;
+    const link = [...card.querySelectorAll('a[href]')].find(a => /dettagli|bando/i.test(a.href));
+    cards.set(code,{num_rdo:code, titolo:title, descrizione:title, ente:after(lines,'Stazione appaltante'),
+      sourceUrl:link?.href || `https://app.fareappalti.it/Bando/Dettagli/${code}`,
+      cig:after(lines,'CIG').match(/\b[A-Z0-9]{10}\b/i)?.[0] || '',
+      pubblicazioneRaw:after(lines,'Pubblicazione'), scadenzaRaw:after(lines,'Termine'),
+      importoRaw:after(lines,'Importo') || after(lines,"Base d'asta"), tipologia:after(lines,'Procedura di gara')});
+  }
+  return [...cards.values()];
+}
+export async function collectFare({page, context, portal, credentials}) {
+  if(!credentials.username || !credentials.password) throw new PortalError('credentials','Credenziali FareAppalti mancanti nella sezione Portali');
+  await goto(page,portal.loginUrl,portal);
+  await page.locator('input[type="password"]').first().waitFor({state:'visible',timeout:15000}).catch(() => null);
+  let submitted = false;
+  for(const surface of [page,...page.frames().filter(frame => frame !== page.mainFrame())]) {
+    const password = surface.locator('input[type="password"]').first();
+    if(!await password.isVisible().catch(() => false)) continue;
+    const user = surface.locator('input[type="email"]:visible, input[name*="email" i]:visible, input[name*="username" i]:visible, input[type="text"]:visible').first();
+    await user.fill(credentials.username);
+    await password.fill(credentials.password);
+    const submit=surface.getByRole('button',{name:/accedi|login|sign in/i}).first();
+    if(await submit.isVisible().catch(() => false)) await submit.click(); else await password.press('Enter');
+    submitted = true;
+    break;
+  }
+  if(!submitted) { await checkInteractive(page); throw new PortalError('layout','Modulo di accesso non riconosciuto'); }
+  await page.waitForURL(url => !url.pathname.includes('/login'), {timeout:20000}).catch(() => null);
+  await checkInteractive(page);
+  if(await page.locator('input[type="password"]').isVisible().catch(() => false)) throw new PortalError('credentials','Accesso FareAppalti non riuscito: verificare le credenziali');
+  await goto(page,portal.searchUrl,portal);
+  const items = [];
+  const visited = new Set();
+  let more = false;
+  let pages = 0;
+  for(; pages < (portal.maxPages || 20); pages++) {
+    await checkInteractive(page);
+    await page.waitForFunction(() => /COD\.\s*[A-Z0-9-]+|nessun (?:bando|risultato)/i.test(document.body.innerText), null, {timeout:20000});
+    const batch = await page.evaluate(extractFareListing);
+    if(!batch.length && !/nessun (?:bando|risultato)/i.test(await page.locator('body').innerText())) throw new PortalError('layout','Elenco bandi non riconosciuto');
+    const stamp = batch.map(item => item.num_rdo).join('|');
+    if(visited.has(stamp)) throw new PortalError('layout','Paginazione FareAppalti non avanzata');
+    visited.add(stamp); items.push(...batch);
+    const next = page.locator('a[rel="next"], button[aria-label="Next page"], button[aria-label="Pagina successiva"], a:has-text("Successiva")').first();
+    more = await next.isVisible().catch(() => false) && await next.isEnabled().catch(() => false);
+    if(!more) break;
+    await next.click();
+    await page.waitForFunction(previous => !document.body.innerText.includes(previous), batch[0]?.num_rdo || '', {timeout:15000}).catch(() => null);
+  }
+  const tenders = [];
+  let detailErrors = 0;
+  for(const raw of items) {
+    const item = {...raw, portalKey:portal.key, portale:portal.name, publishedAt:italianDate(raw.pubblicazioneRaw),
+      scadenza:italianDate(raw.scadenzaRaw), base_asta:amount(raw.importoRaw)};
+    try {
+      await goto(page,item.sourceUrl,portal);
+      const details = await page.evaluate(extractDetail);
+      item.documents = details.documents;
+      if(details.cig) item.cig = details.cig;
+    } catch(error) { if(error.code === 'interactive') throw error; detailErrors++; }
+    tenders.push(item);
+  }
+  return {tenders, partial:more || detailErrors > 0, pages:pages+1,
+    message:more ? 'Limite di pagine raggiunto: copertura parziale.' : detailErrors ? 'Alcuni documenti non sono stati letti.' : ''};
+}
+
+export async function collectPortal(options) {
+  if(options.portal.adapter === 'cnr-public') return collectCnr(options);
+  if(options.portal.adapter === 'fareappalti') return collectFare(options);
+  throw new PortalError('configuration','Collegamento automatico da configurare e verificare');
+}

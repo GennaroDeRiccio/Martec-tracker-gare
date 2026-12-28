@@ -2,14 +2,30 @@ name: Monitor Gare
 
 on:
   workflow_dispatch:
+    inputs:
+      portals:
+        description: "Chiavi portale separate da virgola; vuoto per tutti"
+        required: false
+        default: ""
+      max_pages:
+        description: "Limite pagine per una prova; 0 usa la configurazione"
+        required: false
+        default: "0"
   schedule:
-    # Finestra UTC ampia: lo script esegue davvero solo alle 09:00, 11:00, 13:00 Europe/Rome.
-    - cron: "0 7,8,9,10,11,12 * * *"
+    - cron: "0 9,13,17 * * *"
+      timezone: "Europe/Rome"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-gare-shared
+  cancel-in-progress: false
 
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -19,9 +35,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install scanner dependencies
+        run: npm ci
+
       - name: Install scanner browser
         run: |
-          npm install playwright --no-save
           npx playwright install --with-deps chromium
 
       - name: Run monitor scanner
@@ -30,5 +48,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           FAREAPPALTI_USERNAME: ${{ secrets.FAREAPPALTI_USERNAME }}
           FAREAPPALTI_PASSWORD: ${{ secrets.FAREAPPALTI_PASSWORD }}
-          SCANNER_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          # A delayed scheduled run must still recover publications.
+          SCANNER_FORCE: "1"
+          MONITOR_PORTALS: ${{ inputs.portals || '' }}
+          MONITOR_MAX_PAGES: ${{ inputs.max_pages || '0' }}
         run: node scripts/monitor-gare-scanner.mjs

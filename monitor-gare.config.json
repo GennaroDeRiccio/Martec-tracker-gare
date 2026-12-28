@@ -1,41 +1,65 @@
 {
   "workspaceId": "shared",
   "timezone": "Europe/Rome",
-  "allowedHours": [9, 11, 13],
-  "minScoreToKeep": 45,
-  "positiveKeywords": [
-    "laboratorio",
-    "strumentazione",
-    "elettronica",
-    "informatica",
-    "sensore",
-    "laser",
-    "ottica",
-    "robot",
-    "scheda",
-    "pc",
-    "computer"
+  "allowedHours": [
+    9,
+    13,
+    17
   ],
-  "negativeKeywords": [
-    "lavori edili",
-    "mensa",
-    "pulizia",
-    "ristorazione",
-    "manutenzione verde"
-  ],
+  "maxAttempts": 3,
+  "archive": {
+    "bucket": "monitor-documents",
+    "maxBytes": 524288000,
+    "maxFileBytes": 10485760,
+    "maxDocumentsPerRun": 30
+  },
   "portals": [
     {
       "key": "fareappalti",
       "name": "FARE APPALTI",
       "enabled": true,
-      "loginRequired": true,
+      "adapter": "fareappalti",
+      "accessMode": "password",
+      "url": "https://app.fareappalti.it",
       "loginUrl": "https://app.fareappalti.it/login",
-      "mailUrl": "https://mail.fareappalti.it",
-      "searchUrl": "https://app.fareappalti.it/search/result",
-      "maxResults": 25,
+      "searchUrl": "https://mail.fareappalti.it",
+      "allowedHosts": [
+        "app.fareappalti.it",
+        "mail.fareappalti.it",
+        "www.fareappalti.it"
+      ],
+      "documentHosts": [
+        "app.fareappalti.it",
+        "mail.fareappalti.it",
+        "www.fareappalti.it"
+      ],
+      "maxPages": 20,
       "usernameSecret": "FAREAPPALTI_USERNAME",
-      "passwordSecret": "FAREAPPALTI_PASSWORD",
-      "notes": "Legge la pagina Nuovi Bandi e salva solo metadati e link, senza scaricare allegati."
+      "passwordSecret": "FAREAPPALTI_PASSWORD"
+    },
+    {
+      "key": "cnr",
+      "name": "CNR",
+      "enabled": true,
+      "adapter": "cnr-public",
+      "accessMode": "public",
+      "url": "https://www.urp.cnr.it/gare",
+      "searchUrl": "https://www.urp.cnr.it/gare",
+      "allowedHosts": [
+        "www.urp.cnr.it"
+      ],
+      "documentHosts": [
+        "www.urp.cnr.it"
+      ],
+      "maxPages": 25
+    },
+    {
+      "key": "mepa",
+      "name": "MEPA",
+      "enabled": false,
+      "accessMode": "interactive",
+      "url": "https://www.acquistinretepa.it"
     }
-  ]
+  ],
+  "projectRef": "womgimfjiwkzyewtfiup"
 }
