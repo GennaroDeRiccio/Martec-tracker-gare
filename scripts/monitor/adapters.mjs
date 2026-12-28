@@ -25,7 +25,9 @@ export function italianDate(value) {
   const iso = String(value || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
   if(iso) return iso[1];
   const date = String(value || '').match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})\b/);
-  return date ? `${date[3]}-${date[2].padStart(2,'0')}-${date[1].padStart(2,'0')}` : '';
+  if(!date) return '';
+  const time=String(value).slice(date.index+date[0].length).match(/\b(\d{1,2}):(\d{2})\b/);
+  return `${date[3]}-${date[2].padStart(2,'0')}-${date[1].padStart(2,'0')}`+(time ? `T${time[1].padStart(2,'0')}:${time[2]}:00` : '');
 }
 export function amount(value) {
   const number = String(value || '').replace(/[^\d.,-]/g,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.');
@@ -69,12 +71,19 @@ export function extractCnrListing() {
   }).filter(Boolean);
 }
 export function extractDetail() {
-  const root = document.querySelector('main article') || document.querySelector('main') || document.body;
+  const root = document.querySelector('tendering-app') || document.querySelector('main article') || document.querySelector('main') || document.body;
   const text = root.innerText || '';
+  const lines=text.split('\n').map(line=>line.trim()).filter(Boolean);
+  const dateField=pattern=>{
+    const index=lines.findIndex(line=>pattern.test(line));
+    if(index<0) return '';
+    if(/\b\d{1,2}[\/-]\d{1,2}[\/-]\d{4}\b/.test(lines[index])) return lines[index];
+    return /^\d{1,2}[\/-]\d{1,2}[\/-]\d{4}\b/.test(lines[index+1] || '') ? lines[index+1] : '';
+  };
   const docs = [...root.querySelectorAll('a[href]')].filter(a => /\.(?:pdf|zip|docx?|xlsx?|p7m)(?:[?#]|$)|\/system\/files|\/sites\/default\/files\/|downloadDocumento|download[^?#]*\.action/i.test(a.href));
   return {cig:text.match(/\bCIG\s*[:\-]?\s*([A-Z0-9]{10})\b/i)?.[1]?.toUpperCase() || '',
-    publicationRaw:text.match(/(?:data (?:di )?pubblicazione|pubblicato il)[^\n]{0,60}/i)?.[0] || '',
-    deadlineRaw:text.match(/(?:scadenza|termine (?:di presentazione|presentazione offerte))[^\n]{0,80}/i)?.[0] || '',
+    publicationRaw:dateField(/data (?:di )?pubblicazione|pubblicato il/i),
+    deadlineRaw:dateField(/scadenza(?!.*chiariment)|termine (?:di presentazione|presentazione offerte)/i),
     documents:[...new Map(docs.map(a => [a.href,{name:(a.innerText || a.title || 'Documento').trim(),url:a.href}])).values()]};
 }
 export async function collectCnr({page, portal, previous, following, previousRun}) {
@@ -173,6 +182,7 @@ export async function collectFare({page, context, portal, credentials,previous=[
     const user = await email.count() ? email.first() : surface.locator('input[type="text"]:visible').first();
     await user.fill(credentials.username);
     await password.fill(credentials.password);
+    if(!await user.evaluate(el=>!el.validity || el.validity.valid)) throw new PortalError('credentials','Il nome utente salvato non ha il formato richiesto dal portale');
     const submit=surface.getByRole('button',{name:/accedi|login|sign in/i}).first();
     if(await submit.isVisible().catch(() => false)) await submit.click(); else await password.press('Enter');
     submitted = true;
@@ -233,7 +243,68 @@ export async function collectPortal(options) {
   if(options.portal.adapter === 'cnr-public') return collectCnr(options);
   if(options.portal.adapter === 'fareappalti') return collectFare(options);
   if(options.portal.adapter === 'portale-appalti') return collectPortaleAppalti(options);
+  if(options.portal.adapter === 'start') return collectStart(options);
   throw new PortalError('configuration','Collegamento automatico da configurare e verificare');
+}
+
+export function extractStartListing() {
+  const compact=value=>String(value || '').replace(/\s+/g,' ').trim();
+  return [...document.querySelectorAll('table.table tr')].map(row=>{
+    const link=row.querySelector('td.subject a[href]');if(!link) return null;
+    const read=selector=>compact(row.querySelector(selector)?.textContent);
+    return {titolo:compact(link.textContent),descrizione:compact(link.textContent),sourceUrl:link.href,
+      ente:read('.organizationUnit'),num_rdo:read('.protocolId'),cig:read('.cig'),tipologia:read('.process-type'),
+      sourceStatus:read('.status'),importoRaw:read('.amount'),publishedRaw:read('.publishedAt')};
+  }).filter(Boolean);
+}
+export async function collectStart({page,portal,credentials,previous,following}) {
+  await goto(page,portal.loginUrl,portal);
+  const cookie=page.locator('input[type="button"][value="ACCETTO I COOKIE"]').first();
+  if(await cookie.isVisible().catch(()=>false)) await cookie.click();
+  const form=page.locator('form.loginForm');
+  if(await form.locator('input[type="password"]').isVisible().catch(()=>false)) {
+    if(!credentials.username || !credentials.password) throw new PortalError('credentials','Credenziali START mancanti');
+    await form.locator('input[name="username"]').fill(credentials.username);
+    await form.locator('input[name="password"]').fill(credentials.password);
+    await form.locator('input[type="submit"]').click();
+    await page.waitForLoadState('networkidle',{timeout:10000}).catch(()=>null);
+    await checkInteractive(page);
+    if(await page.locator('form.loginForm input[type="password"]').isVisible().catch(()=>false)) throw new PortalError('credentials','Accesso START non riuscito');
+  } else {
+    await checkInteractive(page);
+    throw new PortalError('layout','Accesso tradizionale START da verificare');
+  }
+  const privateLists=await page.evaluate(()=>[...document.querySelectorAll('a[href]')].filter(a=>/invitat|mie gare|gare riservat|comunicazioni/i.test(a.textContent)
+    && /\/sourcing\/|\/initiatives\//.test(a.href) && !/save|delete|submit|partecip|presenta|iscrivi|logout|exit|invia/i.test(a.href)).map(a=>a.href));
+  const lists=[...new Set([portal.searchUrl,...privateLists])], rows=[];let partial=false,pages=0;
+  for(const first of lists) {
+    if(Date.now()>=(portal.deadline || Infinity)-5000){partial=true;break;}
+    try {await goto(page,first,portal);}catch(error){if(error.code==='interactive')throw error;partial=true;continue;}
+    const seen=new Set();
+    for(let n=0;n<(portal.maxPages || 20);n++) {
+      if(Date.now()>=(portal.deadline || Infinity)-5000){partial=true;break;}
+      const batch=await page.evaluate(extractStartListing);
+      if(!batch.length){partial=true;break;}
+      const stamp=batch.map(t=>t.num_rdo || t.sourceUrl).join('|');
+      if(seen.has(stamp)){partial=true;break;}seen.add(stamp);pages++;
+      rows.push(...batch.map(raw=>({...raw,portalKey:portal.key,portale:portal.name,publishedAt:italianDate(raw.publishedRaw),base_asta:amount(raw.importoRaw)})));
+      const next=page.getByRole('link',{name:/Successivo/}).first();
+      if(!await next.isVisible().catch(()=>false))break;
+      if(n+1===(portal.maxPages || 20)){partial=true;break;}
+      await next.click();await page.waitForLoadState('domcontentloaded');
+    }
+  }
+  const tenders=[...new Map(rows.map(t=>[t.sourceUrl,t])).values()];
+  for(const old of previous.filter(t=>following.has(t.id)))if(!tenders.some(t=>t.num_rdo===old.num_rdo))tenders.push({...old});
+  for(const item of tenders) {
+    if(Date.now()>=(portal.deadline || Infinity)-5000){partial=true;item.detailsPending=true;continue;}
+    try {
+      await goto(page,item.sourceUrl,portal);
+      await page.waitForFunction(()=>!document.querySelector('tendering-app') || (document.querySelector('tendering-app').textContent || '').trim().length>100,null,{timeout:Math.max(1,Math.min(15000,(portal.deadline || Infinity)-Date.now()-2000))});
+      const details=await page.evaluate(extractDetail);item.documents=details.documents;item.scadenza=italianDate(details.deadlineRaw);if(details.cig)item.cig=details.cig;
+    }catch(error){if(error.code==='interactive')throw error;partial=true;item.detailsPending=true;}
+  }
+  return {tenders,pages,partial:partial || !privateLists.length,message:partial ? 'Raccolta START parziale: alcuni elenchi o documenti richiedono un nuovo controllo.' : !privateLists.length ? 'Elenchi riservati di inviti e comunicazioni da verificare.' : ''};
 }
 
 export function extractPortaleAppaltiListing() {

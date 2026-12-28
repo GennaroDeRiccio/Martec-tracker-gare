@@ -96,3 +96,12 @@ test('periodic refresh does not download the full monitor when its version is un
   vm.createContext(c);vm.runInContext(fn,c);await c.loadMonitorCloud();
   assert.deepEqual(calls,['updated_at']);
 });
+test('START parser reads the real table structure and retains the deadline time',async()=>{
+  const {extractStartListing,italianDate}=await import('../scripts/monitor/adapters.mjs');
+  const window=domino.createWindow('<table class="table table-hover"><tr><td class="subject"><span class="organizationUnit">Ente di prova</span><span class="protocolId">001/2026</span><a href="/sourcing/tenders/resume/id/42">Fornitura di sensori</a><span class="process-type">Aperta</span></td><td class="cig">B123456789</td><td class="amount">€ 1.500,00</td><td class="status">In corso</td><td class="publishedAt">28/12/2026</td></tr></table>','https://start.toscana.it/index/index');
+  Object.getPrototypeOf(window.document.querySelectorAll('tr'))[Symbol.iterator]=Array.prototype[Symbol.iterator];
+  const rows=vm.runInContext('('+extractStartListing.toString()+')()',vm.createContext(window));
+  assert.equal(rows.length,1);assert.equal(rows[0].num_rdo,'001/2026');assert.equal(rows[0].cig,'B123456789');
+  assert.equal(rows[0].sourceUrl,'https://start.toscana.it/sourcing/tenders/resume/id/42');
+  assert.equal(italianDate('15/01/2027 entro le 12:00'),'2027-01-15T12:00:00');
+});

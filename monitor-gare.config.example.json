@@ -243,6 +243,23 @@
       "accessMode": "interactive",
       "url": "https://associazioneconsortile.acquistitelematici.it",
       "notes": "Il portale indica identità digitale per gli utenti italiani; le credenziali tradizionali sono riservate ai casi previsti dal portale."
+    },
+    {
+      "key": "start",
+      "name": "START",
+      "enabled": true,
+      "adapter": "start",
+      "accessMode": "password",
+      "url": "https://start.toscana.it/index/index",
+      "loginUrl": "https://start.toscana.it/index/index",
+      "searchUrl": "https://start.toscana.it/index/index",
+      "allowedHosts": [
+        "start.toscana.it"
+      ],
+      "documentHosts": [
+        "start.toscana.it"
+      ],
+      "maxPages": 20
     }
   ],
   "projectRef": "womgimfjiwkzyewtfiup"
