@@ -31,27 +31,38 @@ Puoi usare [config.example.js](/Users/gennydericcio/Downloads/Martec%20Tracker%2
 
 Il file `.nojekyll` e gia incluso per evitare trasformazioni indesiderate durante il deploy statico.
 
-## Monitor Gare automatico
+## Monitor Gare — nuovo pannello
 
-La pagina `Monitor Gare` mostra le procedure trovate dallo scanner automatico e permette di importare una singola gara nella Lista Gare.
+Il monitor comprende una panoramica dei portali e degli avvisi, una pagina per portale e una scheda per gara. Distingue pubblicazione, prima rilevazione e aggiornamenti. I risultati poco pertinenti restano consultabili; le gare con lo stesso CIG vengono accorpate conservando le fonti.
 
-Lo scanner e predisposto con GitHub Actions:
+I controlli sono configurati alle **09:00, 13:00 e 17:00 Europe/Rome**, tutti i giorni. La schedulazione può subire ritardi. Gli errori temporanei hanno fino a due tentativi aggiuntivi; credenziali errate e richieste interattive non vengono ritentate. I portali SPID/OTP/conferma interattiva sono esclusi dal monitor e restano nella sezione Portali.
 
-- workflow: `.github/workflows/monitor-gare.yml`
-- script: `scripts/monitor-gare-scanner.mjs`
-- configurazione esempio: `monitor-gare.config.example.json`
+**Stato: pubblicazione e attivazione avviate sul cloud.** Schema monitor e bucket privato creati e verificati; workflow riattivato con orari 9/13/17. La prima prova CNR ha salvato 15 procedure con copertura parziale. FareAppalti ha segnalato un accesso non riuscito; la verifica del login e delle otto istanze Portale Appalti/UBUY è in corso. Gli altri portali restano esplicitamente da configurare o in gestione manuale: non è dichiarata una copertura completa delle aree riservate.
 
-Per abilitarlo:
+Per attivare:
 
-1. Copia `monitor-gare.config.example.json` in `monitor-gare.config.json`.
-2. Configura i portali da monitorare.
-3. In GitHub vai su `Settings` -> `Secrets and variables` -> `Actions`.
-4. Aggiungi:
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - eventuali credenziali portale, ad esempio `FAREAPPALTI_USERNAME` e `FAREAPPALTI_PASSWORD`
+1. Accedere al progetto Supabase indicato in `config.js` e applicare `supabase-monitor.sql` dopo lo schema base. Il progetto non risulta accessibile dalle connessioni di questa sessione.
+2. Verificare che il bucket `monitor-documents` sia privato e che le policy consentano la lettura solo ai membri del relativo workspace.
+3. Verificare i collegamenti in `monitor-gare.config.json` e l'inventario reale della sezione Portali. Non inserire password nel file di configurazione.
+4. Installare con `npm ci`; per eseguire lo scanner in locale installare Chromium con `npx playwright install chromium`.
+5. Nel repository GitHub verificare i secret `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`. Le credenziali portale vengono lette dal workspace autenticato dal solo scanner; i secret FareAppalti restano un fallback.
+6. Pubblicare i file aggiornati e il workflow, eseguire un controllo manuale e verificare stato, risultati, documenti e notifiche prima di considerare attiva l'automazione.
 
-Lo scanner gira nelle finestre utili e lavora solo alle 09:00, 11:00 e 13:00 Europe/Rome. Salva solo metadati e link, non allegati, cosi evita consumo inutile di storage Supabase.
+I risultati automatici sono in `monitor_data`, separati dal JSON operativo `app_state`; lo scanner non riscrive gare, offerte o modifiche degli utenti. Le preferenze “Da seguire” e l'importazione continuano a usare la sincronizzazione esistente. L'interfaccia rilegge i risultati ogni minuto quando la pagina è visibile.
+
+Le copie documentali vengono scaricate solo per gare seguite/importate, con limiti di 500 MiB per l'archivio del monitor, 10 MiB per file e 30 tentativi di download per portale/esecuzione. Nessuna cancellazione automatica delle copie. I link originali restano consultabili quando un file è esterno, troppo grande o non scaricabile. Non vengono attivati piani a pagamento; le quote complessive del progetto devono essere controllate prima dell'attivazione.
+
+Dettagli e limiti: [docs/monitor-gare.md](docs/monitor-gare.md).
+
+Per una **anteprima funzionale con dati di prova**, senza backend e senza credenziali:
+
+```sh
+npm run preview
+```
+
+Aprire `/tmp/martec-monitor-preview.html`. L'anteprima usa memoria temporanea e non salva modifiche. I collegamenti documentali dimostrativi non rappresentano documenti reali.
+
+Verifica: `npm test` include test del modello, DOM dell'interfaccia e regressioni sulla sincronizzazione. Dashboard e scheda gara sono state controllate anche in Safari desktop e modalità responsive 402×874, con dati di prova. La copertura dei portali richiede inoltre le prove reali descritte nella documentazione.
 
 ## Nota importante sulla sicurezza
 

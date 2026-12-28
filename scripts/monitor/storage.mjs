@@ -18,11 +18,12 @@ export async function storageUsage(api,config) {
   }
   await walk(''); return total;
 }
-export async function archiveDocuments({api,config,portal,context,tenders,usedBytes}) {
+export async function archiveDocuments({api,config,portal,context,tenders,usedBytes,deadline=Infinity}) {
   const warnings = new Set(); let downloads = 0;
   const queue=tenders.flatMap(tender=>(tender.documents || []).map(doc=>({tender,doc})))
     .sort((a,b)=>String(a.doc.lastAttemptedAt || a.doc.lastCheckedAt || '').localeCompare(String(b.doc.lastAttemptedAt || b.doc.lastCheckedAt || '')));
   for(const {tender,doc} of queue) {
+    if(Date.now() >= deadline) {warnings.add('Altri documenti saranno controllati al prossimo orario.');break;}
     if(downloads >= config.archive.maxDocumentsPerRun) { warnings.add('Altri documenti saranno archiviati al prossimo controllo.'); continue; }
     const url = M.safeUrl(doc.url);
     if(!url || !(portal.documentHosts || portal.allowedHosts || []).includes(new URL(url).hostname)) {
@@ -35,7 +36,7 @@ export async function archiveDocuments({api,config,portal,context,tenders,usedBy
       const conditional={};
       if(doc.storagePath && doc.etag) conditional['If-None-Match']=doc.etag;
       else if(doc.storagePath && doc.lastModified) conditional['If-Modified-Since']=doc.lastModified;
-      const response = await context.request.get(url,{timeout:30000,maxRedirects:0,headers:conditional});
+      const response = await context.request.get(url,{timeout:Math.max(1,Math.min(30000,deadline-Date.now())),maxRedirects:0,headers:conditional});
       try {
         if(response.status() === 304 && doc.storagePath) { doc.lastCheckedAt=new Date().toISOString(); doc.archiveStatus='saved'; continue; }
         if(response.status() !== 200) throw new Error('download');

@@ -5,6 +5,22 @@ const M = require('../../monitor-core.js');
 export class PortalError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
+export async function inspectPortal(page,portal) {
+  const response=await page.goto(allowed(portal.url,portal),{waitUntil:'domcontentloaded',timeout:20000});
+  if(response && !response.ok()) throw new PortalError('network','Portale non disponibile');
+  await page.waitForLoadState('networkidle',{timeout:6000}).catch(()=>null);
+  await checkInteractive(page);
+  return page.evaluate(()=>{
+    const visible=el=>!!el.getClientRects().length;
+    const inputs=[...document.querySelectorAll('input')].filter(visible).map(el=>({type:el.type,name:el.name || '',id:el.id || '',placeholder:el.placeholder || ''}));
+    const text=document.body.innerText || '';
+    return {checkedAt:new Date().toISOString(),hasPassword:inputs.some(i=>i.type==='password'),
+      hasIdentityLogin:/entra con spid|accedi con spid|accedi con cie/i.test(text),
+      hasCaptcha:[...document.querySelectorAll('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], input[name*="captcha" i]')].some(el=>visible(el) && !/size=invisible/.test(el.src || '')),
+      platform:document.querySelector('app-root') ? 'angular' : document.querySelector('script[src*="alboeproc.nocache"]') ? 'net4market' : document.querySelector('.list-item, #loginForm') ? 'portale-appalti' : 'unknown',
+      inputs:inputs.slice(0,12),tableCount:document.querySelectorAll('table').length};
+  });
+}
 export function italianDate(value) {
   const iso = String(value || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
   if(iso) return iso[1];
@@ -21,7 +37,8 @@ function allowed(url, portal) {
   return safe;
 }
 async function goto(page, url, portal) {
-  const response = await page.goto(allowed(url, portal), {waitUntil:'domcontentloaded', timeout:45000});
+  if(portal.deadline && Date.now()+1000 >= portal.deadline) throw new PortalError('budget','Tempo del controllo esaurito');
+  const response = await page.goto(allowed(url, portal), {waitUntil:'domcontentloaded', timeout:Math.max(1,Math.min(45000,(portal.deadline || Infinity)-Date.now()-1000))});
   if(response && !response.ok()) throw new PortalError('network', 'Il portale ha risposto con errore '+response.status());
   if(!(portal.allowedHosts || []).includes(new URL(page.url()).hostname)) throw new PortalError('interactive', 'Accesso esterno o identità digitale: gestione manuale');
   await checkInteractive(page);
@@ -70,7 +87,7 @@ export async function collectCnr({page, portal, previous, following, previousRun
   let knownPages = 0;
   let resumed = false;
   const resumeUrl=previousRun?.nextPage || '';
-  while(url && pages < (portal.maxPages || 25)) {
+  while(url && pages < (portal.maxPages || 25) && Date.now() < (portal.deadline || Infinity)-5000) {
     if(visited.has(url)) throw new PortalError('layout', 'Paginazione ripetuta: controllo incompleto');
     visited.add(url);
     await goto(page,url,portal);
@@ -92,11 +109,17 @@ export async function collectCnr({page, portal, previous, following, previousRun
   for(const item of previous.filter(item => following.has(item.id))) if(!unique.some(row => row.sourceUrl === item.sourceUrl)) unique.push({...item});
   let detailErrors = 0;
   for(const item of unique) {
+    if(Date.now() >= (portal.deadline || Infinity)-5000) {
+      const old=previous.find(row=>row.sourceUrl === item.sourceUrl);
+      if(old) Object.assign(item,{documents:old.documents || [],scadenza:old.scadenza,cig:old.cig,publishedAt:old.publishedAt});
+      item.detailsPending=true;detailErrors++;continue;
+    }
     try {
       await goto(page,item.sourceUrl,portal);
       const detail = await page.evaluate(extractDetail);
       Object.assign(item, detail, {scadenza:italianDate(detail.deadlineRaw),publishedAt:italianDate(detail.publicationRaw)});
       item.documents = item.documents.filter(d => M.safeUrl(d.url));
+      item.detailsPending=false;
     } catch(error) {
       if(error.code === 'interactive') throw error;
       detailErrors++;
@@ -138,7 +161,7 @@ export function extractFareListing() {
   }
   return [...cards.values()];
 }
-export async function collectFare({page, context, portal, credentials}) {
+export async function collectFare({page, context, portal, credentials,previous=[]}) {
   if(!credentials.username || !credentials.password) throw new PortalError('credentials','Credenziali FareAppalti mancanti nella sezione Portali');
   await goto(page,portal.loginUrl,portal);
   await page.locator('input[type="password"]').first().waitFor({state:'visible',timeout:15000}).catch(() => null);
@@ -171,6 +194,7 @@ export async function collectFare({page, context, portal, credentials}) {
   let more = false;
   let pages = 0;
   for(; pages < (portal.maxPages || 20); pages++) {
+    if(Date.now() >= (portal.deadline || Infinity)-5000) {more=true;break;}
     await checkInteractive(page);
     await page.waitForFunction(() => /COD\.\s*[A-Z0-9-]+|nessun (?:bando|risultato)/i.test(document.body.innerText), null, {timeout:20000});
     const batch = await page.evaluate(extractFareListing);
@@ -189,6 +213,10 @@ export async function collectFare({page, context, portal, credentials}) {
   for(const raw of items) {
     const item = {...raw, portalKey:portal.key, portale:portal.name, publishedAt:italianDate(raw.pubblicazioneRaw),
       scadenza:italianDate(raw.scadenzaRaw), base_asta:amount(raw.importoRaw)};
+    if(Date.now() >= (portal.deadline || Infinity)-5000) {
+      const old=previous.find(row=>row.num_rdo === item.num_rdo);item.documents=old?.documents || [];item.detailsPending=true;
+      detailErrors++;tenders.push(item);continue;
+    }
     try {
       await goto(page,item.sourceUrl,portal);
       const details = await page.evaluate(extractDetail);
@@ -248,8 +276,10 @@ export async function collectPortaleAppalti({page,portal,credentials,previous,fo
     .filter(url=>url && (portal.allowedHosts || []).includes(new URL(url).hostname));
   const rows=[],visited=new Set();let partial=false,pages=0;
   for(const first of lists) {
-    await goto(page,first,portal);
+    if(Date.now() >= (portal.deadline || Infinity)-5000) {partial=true;break;}
+    try {await goto(page,first,portal);} catch(error) {if(error.code === 'interactive')throw error;partial=true;continue;}
     for(let n=0;n<(portal.maxPages || 10);n++) {
+      if(Date.now() >= (portal.deadline || Infinity)-5000) {partial=true;break;}
       await checkInteractive(page);
       const batch=await page.evaluate(extractPortaleAppaltiListing);
       const summary=await page.locator('.list-summary').innerText().catch(()=> '');
@@ -267,6 +297,9 @@ export async function collectPortaleAppalti({page,portal,credentials,previous,fo
   for(const old of previous.filter(t=>following.has(t.id))) if(!tenders.some(t=>t.num_rdo && t.num_rdo === old.num_rdo || t.sourceUrl === old.sourceUrl)) tenders.push({...old});
   let detailErrors=0;
   for(const item of tenders) {
+    if(Date.now() >= (portal.deadline || Infinity)-5000) {
+      const old=previous.find(row=>row.num_rdo === item.num_rdo);item.documents=old?.documents || [];item.detailsPending=true;detailErrors++;continue;
+    }
     try {await goto(page,item.sourceUrl,portal);const details=await page.evaluate(extractDetail);
       item.documents=details.documents;if(details.cig)item.cig=details.cig;
       if(!item.scadenza)item.scadenza=italianDate(details.deadlineRaw);

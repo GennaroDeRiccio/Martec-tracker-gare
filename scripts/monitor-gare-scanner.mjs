@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { collectPortal, PortalError } from './monitor/adapters.mjs';
+import { collectPortal, inspectPortal, PortalError } from './monitor/adapters.mjs';
 import { archiveDocuments, storageUsage } from './monitor/storage.mjs';
 const require = createRequire(import.meta.url);
 const M = require('../monitor-core.js');
@@ -10,7 +10,7 @@ export async function retryPortal(task, {attempts = 3, sleep = ms => new Promise
   for(let attempt=1; attempt<=attempts; attempt++) {
     try { return {...await task(), attempts:attempt}; }
     catch(error) {
-      if(['interactive','credentials','configuration'].includes(error.code) || attempt === attempts) { error.attempts=attempt; throw error; }
+      if(['interactive','credentials','configuration','budget'].includes(error.code) || attempt === attempts) { error.attempts=attempt; throw error; }
       await sleep(attempt*5000);
     }
   }
@@ -53,9 +53,9 @@ export function supabaseApi(config, fetchImpl = fetch) {
       return rows?.[0] || {payload:{tenders:[],runs:[]},updated_at:null};
     },
     saveMonitor:async(payload,version) => {
-      if(!version) return request('/rest/v1/monitor_data',{method:'POST',headers:{'content-type':'application/json'},
+      if(!version) return request('/rest/v1/monitor_data?select=updated_at',{method:'POST',headers:{'content-type':'application/json',prefer:'return=representation'},
         body:JSON.stringify({workspace_id:config.workspaceId || 'shared',payload})});
-      const rows = await request(`/rest/v1/monitor_data?workspace_id=eq.${workspace}&updated_at=eq.${encodeURIComponent(version)}`,{
+      const rows = await request(`/rest/v1/monitor_data?workspace_id=eq.${workspace}&updated_at=eq.${encodeURIComponent(version)}&select=updated_at`,{
         method:'PATCH',headers:{'content-type':'application/json',prefer:'return=representation'},body:JSON.stringify({payload,updated_at:new Date().toISOString()})});
       if(!rows?.length) throw new Error('Aggiornamento concorrente: nessun dato sovrascritto.');
       return rows;
@@ -85,6 +85,16 @@ export async function main() {
   const browser = await chromium.launch({headless:true});
   let bytes = 0, storageReady = true, failures = 0;
   try { bytes = await storageUsage(api,config); } catch { storageReady=false; }
+  let version=snapshot.updated_at;
+  const checkpoint=async()=>{
+    payload.portals=plans.map(p=>({key:p.key,name:p.name,url:p.url,adapter:p.adapter,accessMode:p.accessMode,monitorMode:p.monitorMode}));
+    payload.updatedAt=new Date().toISOString();
+    payload.storage={usedBytes:bytes,limitBytes:config.archive.maxBytes,available:storageReady};
+    payload.schedule={timezone:config.timezone,hours:config.allowedHours};
+    const saved=await api.saveMonitor(payload,version);
+    if(!saved?.[0]?.updated_at) throw new Error('Salvataggio del monitor non confermato.');
+    version=saved[0].updated_at;
+  };
   try {
     for(const portal of activePlans) {
       const oldRun = payload.runs.find(r => r.portalKey === portal.key);
@@ -95,11 +105,29 @@ export async function main() {
         Object.assign(run,{status:'excluded',message:'Gestione manuale: accesso interattivo o automazione disabilitata.'});
       } else if(!portal.adapter) {
         Object.assign(run,{status:'pending',message:'Collegamento automatico da configurare e verificare.'});
+        if(oldRun?.discovery) run.discovery=oldRun.discovery;
+        else if(portal.url) {
+          let probeContext;
+          try {
+            probeContext=await browser.newContext({locale:'it-IT',timezoneId:'Europe/Rome'});
+            const host=new URL(portal.url).hostname;
+            if(/localhost|^127\.|^10\.|^192\.168\.|^169\.254\.|^\[/.test(host)) throw new PortalError('configuration','Host non supportato');
+            const probePage=await probeContext.newPage();
+            await probeContext.route('**/*',route=>route.request().isNavigationRequest() && new URL(route.request().url()).hostname !== host ? route.abort() : route.continue());
+            run.discovery=await inspectPortal(probePage,{...portal,allowedHosts:[host]});
+            if(run.discovery.hasCaptcha) Object.assign(run,{status:'excluded',excludedAt:new Date().toISOString(),message:'Conferma interattiva richiesta: gestione manuale.'});
+          } catch(error) {
+            if(error.code === 'interactive') Object.assign(run,{status:'excluded',excludedAt:new Date().toISOString(),message:'Identità digitale richiesta: gestione manuale.'});
+            else run.discovery={checkedAt:new Date().toISOString(),unavailable:true};
+          } finally {if(probeContext)await probeContext.close();}
+        }
       } else {
         let context;
+        const deadline=Date.now()+120000;
         try {
           const result = await retryPortal(async() => {
             if(context) await context.close();
+            if(Date.now() >= deadline) throw new PortalError('budget','Tempo del controllo esaurito');
             context = await browser.newContext({locale:'it-IT',timezoneId:'Europe/Rome',acceptDownloads:false});
             let interactiveNavigation=false;
             await context.route('**/*',async route => {
@@ -109,16 +137,20 @@ export async function main() {
               }
               return route.continue();
             });
+            let timer;
             try {
-              const result=await collectPortal({page:await context.newPage(),context,portal,credentials:portal.credentials,
+              const collect=collectPortal({page:await context.newPage(),context,portal:{...portal,deadline},credentials:portal.credentials,
                 previous:payload.tenders.filter(t => M.sources(t).some(s => s.portalKey === portal.key)),following,previousRun:oldRun});
+              const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{void context.close().catch(()=>{});reject(new PortalError('budget','Tempo del controllo esaurito'));},Math.max(1,deadline-Date.now()));});
+              const result=await Promise.race([collect,timeout]);
               if(interactiveNavigation) throw new PortalError('interactive','Accesso esterno da verificare manualmente');
               return result;
             } catch(error) { if(interactiveNavigation) throw new PortalError('interactive','Accesso esterno da verificare manualmente'); throw error; }
+            finally {clearTimeout(timer);}
           },{attempts:Math.min(3,Math.max(1,config.maxAttempts || 3))});
           payload.tenders = M.mergeTenders(payload.tenders,result.tenders);
           const selected = payload.tenders.filter(t => following.has(t.id) && M.sources(t).some(s => s.portalKey === portal.key));
-          const archive = storageReady ? await archiveDocuments({api,config,portal,context,tenders:selected,usedBytes:bytes}) :
+          const archive = storageReady ? await archiveDocuments({api,config,portal,context,tenders:selected,usedBytes:bytes,deadline}) :
             {usedBytes:bytes,warnings:selected.some(t => t.documents?.length) ? ['Archivio documenti non disponibile: verificare configurazione.'] : []};
           bytes = archive.usedBytes;
           const partial = result.partial || archive.warnings.length > 0;
@@ -129,6 +161,7 @@ export async function main() {
         } catch(error) {
           const messages = {interactive:'Richiesta conferma interattiva: portale escluso dal monitor automatico.',
             credentials:'Credenziali mancanti o non valide: aggiornare la sezione Portali.',
+            budget:'Il portale non ha completato il controllo nel tempo disponibile. Nuovo tentativo al prossimo orario.',
             configuration:'Collegamento automatico da configurare e verificare.',
             layout:'La pagina del portale è cambiata o la lettura è incompleta: collegamento da verificare.'};
           Object.assign(run,{status:error.code === 'interactive' ? 'excluded' : 'error',attempts:error.attempts || 1,
@@ -141,14 +174,10 @@ export async function main() {
       run.finishedAt = new Date().toISOString();
       payload.runs = [run,...payload.runs.filter(r => r.portalKey !== portal.key)];
       payload.history = [run,...(payload.history || [])].slice(0,200);
+      await checkpoint();
       console.log(`Controllo portale: ${run.status}; tentativi ${run.attempts}; risultati ${run.count}; codice ${run.errorCode || 'none'}`);
     }
   } finally { await browser.close(); }
-  payload.portals = plans.map(p => ({key:p.key,name:p.name,url:p.url,adapter:p.adapter,accessMode:p.accessMode,monitorMode:p.monitorMode}));
-  payload.updatedAt = new Date().toISOString();
-  payload.storage = {usedBytes:bytes,limitBytes:config.archive.maxBytes,available:storageReady};
-  payload.schedule = {timezone:config.timezone,hours:config.allowedHours};
-  await api.saveMonitor(payload,snapshot.updated_at);
   console.log(`Monitor salvato. Portali con errori o copertura parziale: ${failures}.`);
   if(failures) process.exitCode = 1;
 }

@@ -52,7 +52,7 @@ test('retry only transient failures, with at most three attempts',async() => {
   let count=0;
   const result=await retryPortal(async() => {if(++count<3) throw new Error('temporary');return {tenders:[]};},{sleep:async()=>{}});
   assert.equal(count,3); assert.equal(result.attempts,3);
-  for(const code of ['credentials','interactive','configuration']) {
+  for(const code of ['credentials','interactive','configuration','budget']) {
     let attempts=0;
     await assert.rejects(retryPortal(async()=>{attempts++;throw Object.assign(new Error('stop'),{code});},{sleep:async()=>{}}));
     assert.equal(attempts,1);

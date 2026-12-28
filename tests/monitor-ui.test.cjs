@@ -71,3 +71,28 @@ test('Portale Appalti parser extracts procedure fields and removes temporary ses
   assert.equal(rows.length,1);assert.equal(rows[0].titolo,'Fornitura di sensori');assert.equal(rows[0].num_rdo,'G123');
   assert.equal(rows[0].publishedRaw,'28/12/2026');assert.equal(rows[0].sourceUrl.includes('_csrf'),false);
 });
+test('anonymous portal inspection records form structure without credential values or hidden challenges',async()=>{
+  const {inspectPortal}=await import('../scripts/monitor/adapters.mjs');
+  const window=domino.createWindow('<input name="username" type="text" value="private-user"><input name="password" type="password" value="private-password"><iframe hidden src="https://example.com/recaptcha"></iframe><app-root></app-root>','https://example.com/');
+  Object.getPrototypeOf(window.document.querySelectorAll('input'))[Symbol.iterator]=Array.prototype[Symbol.iterator];
+  Object.defineProperty(window.Element.prototype,'getClientRects',{value(){return this.hasAttribute('hidden') ? [] : [{}];},configurable:true});
+  const context=vm.createContext(window);
+  const loc={count:async()=>0,first(){return this;},isVisible:async()=>false,innerText:async()=> 'Accesso'};
+  const page={goto:async()=>({ok:()=>true}),url:()=> 'https://example.com/',waitForLoadState:async()=>{},locator:()=>loc,
+    evaluate:async fn=>vm.runInContext('('+fn.toString()+')()',context)};
+  const result=await inspectPortal(page,{url:'https://example.com/',allowedHosts:['example.com']});
+  assert.equal(result.hasPassword,true);assert.equal(result.hasCaptcha,false);assert.equal(result.platform,'angular');
+  assert.equal(JSON.stringify(result).includes('private-user'),false);assert.equal(JSON.stringify(result).includes('private-password'),false);
+});
+test('periodic refresh does not download the full monitor when its version is unchanged',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../monitor-ui.js'),'utf8');
+  const fn=source.slice(source.indexOf('async function loadMonitorCloud('),source.indexOf('function monRunStatus('));
+  const calls=[];
+  const c={monitorCloud:{payload:{tenders:[]},status:'ready',workspace:'shared',user:'one',generation:0,timer:1,pending:false,version:'v1'},
+    authState:{session:{user:{id:'one'}}},getCurrentWorkspaceId:()=> 'shared',resetMonitorCloud:()=>{throw new Error('unexpected session reset');},
+    curView:'monitor',drawMonitor:()=>{},updateBadges:()=>{},document:{hidden:false},AbortSignal,setInterval:()=>1,
+    remoteSync:{client:{from:()=>({select(fields){this.fields=fields;calls.push(fields);return this;},eq(){return this;},abortSignal(){return this;},
+      async maybeSingle(){return {data:{updated_at:'v1',payload:{tenders:[]}},error:null};}})}}};
+  vm.createContext(c);vm.runInContext(fn,c);await c.loadMonitorCloud();
+  assert.deepEqual(calls,['updated_at']);
+});

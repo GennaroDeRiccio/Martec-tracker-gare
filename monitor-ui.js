@@ -1,5 +1,5 @@
 'use strict';
-const monitorCloud = {payload:{tenders:[],runs:[],portals:[]},status:'idle',error:'',workspace:'',user:'',generation:0,timer:null,pending:false};
+const monitorCloud = {payload:{tenders:[],runs:[],portals:[]},status:'idle',error:'',workspace:'',user:'',generation:0,timer:null,pending:false,version:''};
 const monitorNav = {portal:'',item:'',filter:'new',date:MartecMonitor.day(),query:''};
 const monStatusLabels = {success:'Aggiornato',partial:'Copertura parziale',error:'Controllo fallito',pending:'Da configurare',excluded:'Gestione manuale',stale:'Da aggiornare'};
 function monButton(action,label,id='',style='btn btn-o btn-sm') {
@@ -34,7 +34,7 @@ function monitorScore(item) { return MartecMonitor.relevant(item) ? 80 : 40; }
 function setMonitorFilter(filter) { monitorNav.filter=filter; drawMonitor(); }
 function resetMonitorCloud() {
   if(monitorCloud.timer) clearInterval(monitorCloud.timer);
-  Object.assign(monitorCloud,{payload:{tenders:[],runs:[],portals:[]},status:'idle',workspace:'',user:'',pending:false,timer:null,generation:monitorCloud.generation+1});
+  Object.assign(monitorCloud,{payload:{tenders:[],runs:[],portals:[]},status:'idle',workspace:'',user:'',pending:false,timer:null,version:'',generation:monitorCloud.generation+1});
   Object.assign(monitorNav,{portal:'',item:'',query:''});
 }
 async function loadMonitorCloud(force=false) {
@@ -47,6 +47,12 @@ async function loadMonitorCloud(force=false) {
   if(monitorCloud.status === 'idle') monitorCloud.status='loading';
   if(force) drawMonitor();
   try {
+    if(!force && monitorCloud.status === 'ready' && monitorCloud.version) {
+      const metadata=await remoteSync.client.from('monitor_data').select('updated_at').eq('workspace_id',workspace).abortSignal(AbortSignal.timeout(20000)).maybeSingle();
+      if(generation !== monitorCloud.generation || authState.session?.user.id !== user || getCurrentWorkspaceId() !== workspace) return;
+      if(metadata.error) throw new Error('monitor metadata unavailable');
+      if(metadata.data?.updated_at === monitorCloud.version) return;
+    }
     const result = await remoteSync.client.from('monitor_data').select('payload,updated_at').eq('workspace_id',workspace).abortSignal(AbortSignal.timeout(20000)).maybeSingle();
     if(generation !== monitorCloud.generation || authState.session?.user.id !== user || getCurrentWorkspaceId() !== workspace) return;
     if(result.error) {
@@ -54,6 +60,7 @@ async function loadMonitorCloud(force=false) {
       monitorCloud.error=monitorCloud.status === 'unconfigured' ? 'Il nuovo monitor deve ancora essere attivato sul workspace.' : 'Impossibile aggiornare i risultati. I dati già caricati restano consultabili.';
     } else {
       monitorCloud.payload=result.data?.payload || {tenders:[],runs:[],portals:[]};
+      monitorCloud.version=result.data?.updated_at || '';
       monitorCloud.status=result.data ? 'ready' : 'unconfigured';
       monitorCloud.error=result.data ? '' : 'Nessun controllo automatico ancora registrato. Il monitor deve essere attivato.';
     }
