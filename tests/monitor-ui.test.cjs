@@ -121,3 +121,33 @@ test('current FareAppalti cards retain real detail links and labelled fields',as
   assert.equal(rows[0].cig,'B123456789');assert.equal(rows[0].scadenzaRaw,'15/01/2027 12:00');
   assert.equal(rows[0].sourceUrl,'https://app.fareappalti.it/banca-dati/bando/ABC123?id=42');
 });
+test('START HTTP uses the verified form, keeps real results partial and never forwards credentials on redirects',async()=>{
+  const {collectStartHttp}=await import('../scripts/monitor/start-http.mjs');
+  const base='https://start.toscana.it',url=base+'/index/index';
+  const login='<form class="loginForm" action="/identity/auth/login"><input name="username"><input type="password" name="password"><input type="hidden" name="csrf" value="test-token"></form>';
+  const listing='<table class="table"><tr><td class="subject"><span class="organizationUnit">Ente test</span><span class="protocolId">001/2026</span><a href="/sourcing/tenders/resume/id/42">Sensori</a></td><td class="cig">B123456789</td><td class="publishedAt">29/12/2026</td></tr></table>';
+  const calls=[];let authenticated=false;
+  const response=(html,status=200,headers={})=>({status:()=>status,headers:()=>headers,text:async()=>html});
+  const context={request:{fetch:async(target,options)=>{
+    calls.push({target,options});
+    if(options.method==='POST'){authenticated=true;return response('',302,{location:'/index/index'});}
+    if(target.includes('/sourcing/'))return response('<tendering-app></tendering-app>');
+    return response(authenticated ? listing : login);
+  }}};
+  const portal={key:'start',name:'START',loginUrl:url,searchUrl:url,allowedHosts:['start.toscana.it'],maxPages:2};
+  const result=await collectStartHttp({context,portal,credentials:{username:'test-user',password:'test-password'}});
+  assert.equal(result.tenders.length,1);assert.equal(result.partial,true);assert.equal(result.tenders[0].detailsPending,true);
+  assert.equal(result.tenders[0].sourceUrl,base+'/sourcing/tenders/resume/id/42');assert.equal(result.tenders[0].publishedAt,'2026-12-29');
+  assert.equal(calls.find(c=>c.options.method==='POST').options.form.csrf,'test-token');
+  assert.equal(calls.filter(c=>c.options.form).length,1);assert.equal(JSON.stringify(result).includes('test-password'),false);
+  let requests=0;
+  const external={request:{fetch:async(target,options)=>{requests++;return options.method==='POST' ? response('',302,{location:'https://external.invalid/sso'}) : response(login);}}};
+  await assert.rejects(collectStartHttp({context:external,portal,credentials:{username:'test-user',password:'test-password'}}),e=>e.code==='interactive');
+  assert.equal(requests,2);
+});
+test('START HTTP detects visible challenges but allows hidden widgets',async()=>{
+  const {startDocument,checkStartInteractive}=await import('../scripts/monitor/start-http.mjs');
+  const url='https://start.toscana.it/index/index';
+  assert.throws(()=>checkStartInteractive(startDocument('<div class="frc-captcha"></div>',url),url),e=>e.code==='interactive');
+  assert.doesNotThrow(()=>checkStartInteractive(startDocument('<div hidden><div class="frc-captcha"></div></div>',url),url));
+});

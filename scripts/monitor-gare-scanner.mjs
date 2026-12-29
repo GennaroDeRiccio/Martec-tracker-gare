@@ -167,7 +167,7 @@ export async function main() {
             layout:'La pagina del portale è cambiata o la lettura è incompleta: collegamento da verificare.'};
           Object.assign(run,{status:error.code === 'interactive' ? 'excluded' : 'error',attempts:error.attempts || 1,
             errorCode:messages[error.code] ? error.code : error.name === 'TimeoutError' ? 'timeout' : 'network',
-            failureLocation:String(error.stack || '').match(/adapters\.mjs:(\d+):\d+/)?.[1] || '',
+            failureLocation:String(error.stack || '').match(/(?:adapters|start-http)\.mjs:(\d+):\d+/)?.[1] || '',
             excludedAt:error.code === 'interactive' ? oldRun?.excludedAt || new Date().toISOString() : '',
             message:messages[error.code] || 'Controllo non riuscito dopo i tentativi automatici. Nuovo controllo al prossimo orario.'});
           failures++;
@@ -177,7 +177,7 @@ export async function main() {
       payload.runs = [run,...payload.runs.filter(r => r.portalKey !== portal.key)];
       payload.history = [run,...(payload.history || [])].slice(0,200);
       await checkpoint();
-      console.log(`Controllo portale: ${run.status}; tentativi ${run.attempts}; risultati ${run.count}; codice ${run.errorCode || 'none'}; punto ${run.failureLocation || 'none'}`);
+      console.log(`Controllo portale: ${portal.key}; ${run.status}; tentativi ${run.attempts}; risultati ${run.count}; codice ${run.errorCode || 'none'}; punto ${run.failureLocation || 'none'}`);
     }
   } finally { await browser.close(); }
   console.log(`Monitor salvato. Portali con errori o copertura parziale: ${failures}.`);

@@ -256,7 +256,7 @@
       "key": "start",
       "name": "START",
       "enabled": true,
-      "adapter": "start",
+      "adapter": "start-http",
       "accessMode": "password",
       "url": "https://start.toscana.it/index/index",
       "loginUrl": "https://start.toscana.it/index/index",

@@ -275,12 +275,13 @@ export async function collectPortal(options) {
   if(options.portal.adapter === 'fareappalti') return collectFare(options);
   if(options.portal.adapter === 'portale-appalti') return collectPortaleAppalti(options);
   if(options.portal.adapter === 'start') return collectStart(options);
+  if(options.portal.adapter === 'start-http') return (await import('./start-http.mjs')).collectStartHttp(options);
   throw new PortalError('configuration','Collegamento automatico da configurare e verificare');
 }
 
-export function extractStartListing() {
+export function extractStartListing(root=document) {
   const compact=value=>String(value || '').replace(/\s+/g,' ').trim();
-  return [...document.querySelectorAll('table.table tr')].map(row=>{
+  return Array.from(root.querySelectorAll('table.table tr')).map(row=>{
     const link=row.querySelector('td.subject a[href]');if(!link) return null;
     const read=selector=>compact(row.querySelector(selector)?.textContent);
     return {titolo:compact(link.textContent),descrizione:compact(link.textContent),sourceUrl:link.href,

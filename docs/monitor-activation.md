@@ -67,3 +67,11 @@ Dashboard desktop e scheda CNR controllate in Safari sulla demo locale; modalit�
 2. Completare gli adattatori rimanenti sulle strutture reali; non considerare il pulsante SPID opzionale un obbligo.
 3. Per EmPULIA la pagina pubblica mostra anche IDAZIENDA oltre a username e password: verificare quali dati sono effettivamente richiesti prima di chiedere informazioni all’utente.
 4. Rendicontare copertura e impedimenti portale per portale; evitare affermazioni di integrazione completa delle 24 fonti.
+
+## Ripresa del 29 dicembre
+
+La prova mirata `52320173164` sul commit `cf0a8229b054427e5efcf5b77aad7f9ac9f86c79` ha raccolto 16 risultati FareAppalti. La successiva esecuzione programmata `52416975781` ha raccolto 176 risultati CNR e 167 FareAppalti, salvati con copertura parziale. Si tratta dei conteggi restituiti dagli adattatori, non di un totale unico deduplicato del database. START ha ancora restituito timeout nella navigazione iniziale, prima di autenticarsi.
+
+Il collegamento FareAppalti usa ora la banca dati sulla stessa origine (`/banca-dati/ricerca/`), riconosce le schede correnti `data-slot=tender`, mantiene i link reali e scorre l’elenco virtuale. L’accesso è quindi verificato; documenti e copertura completa rimangono parziali.
+
+È stato preparato un adattatore START tramite richieste HTTP e il modulo tradizionale reale. Mantiene i cookie nella sessione server, limita i redirect allo stesso host, non reinvia POST con credenziali sui redirect e si ferma sulle conferme interattive. Le schede che richiedono JavaScript restano esplicitamente parziali, senza inventare scadenze o URL di allegati. Prova reale ancora da eseguire. Test locali: 25 passati, oltre alle regressioni cloud sync.
