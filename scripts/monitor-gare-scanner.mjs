@@ -194,6 +194,7 @@ export async function main() {
             } catch(error) { if(interactiveNavigation) throw new PortalError('interactive','Accesso esterno da verificare manualmente'); throw error; }
             finally {clearTimeout(timer);}
           },{attempts:Math.min(3,Math.max(1,config.maxAttempts || 3))});
+          if(process.env.MONITOR_DEBUG==='1' && result.partial)result.discovery={...result.discovery,diagnostics:await portalDiagnostics(context,portal.credentials)};
           payload.tenders = M.mergeTenders(payload.tenders,result.tenders);
           const selected = payload.tenders.filter(t => following.has(t.id) && M.sources(t).some(s => s.portalKey === portal.key));
           const archive = storageReady ? await archiveDocuments({api,config,portal,context,tenders:selected,usedBytes:bytes,deadline}) :
