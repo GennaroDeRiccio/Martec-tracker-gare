@@ -121,7 +121,7 @@
       if(!key) continue;
       const before = rows.get(key) || {};
       rows.set(key, {...before, key, name:p.nome || p.name || before.name || key,
-        url:portalUrl(p.url || before.url), accessMode:p.accessMode || before.accessMode,
+        url:portalUrl(p.url) || before.url || '', accessMode:p.accessMode || before.accessMode,
         monitorMode:p.monitorMode || before.monitorMode,
         adapter:p.adapter || before.adapter});
     }

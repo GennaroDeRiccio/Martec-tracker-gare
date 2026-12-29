@@ -52,7 +52,7 @@ export async function checkInteractive(page) {
   for(let i=0;i<await challenges.count();i++) if(await challenges.nth(i).isVisible()) throw new PortalError('interactive','Verifica anti-bot richiesta: gestione manuale');
   const otp = page.locator('input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="verification" i]');
   for(let i=0; i<await otp.count(); i++) if(await otp.nth(i).isVisible()) throw new PortalError('interactive', 'Il portale richiede un codice o una conferma: gestione manuale');
-  const body = await page.locator('body').innerText();
+  const body = await page.locator('body').count() ? await page.locator('body').innerText() : '';
   const password = await page.locator('input[type="password"]').first().isVisible().catch(() => false);
   const loginRoute=/login|auth\.wp|signin|\/sso(?:\/|$)/i.test(page.url());
   if(!password && loginRoute && /entra con spid|accedi con spid|accedi con cie|conferma (?:l.accesso|sull.app)|verifica di essere umano/i.test(body)) {
@@ -278,6 +278,7 @@ export async function collectPortal(options) {
   if(options.portal.adapter === 'start-http') return (await import('./start-http.mjs')).collectStartHttp(options);
   if(options.portal.adapter === 'net4market') return (await import('./net4market.mjs')).collectNet4market(options);
   if(options.portal.adapter === 'empulia') return (await import('./empulia.mjs')).collectEmpulia(options);
+  if(options.portal.adapter === 'supplier-readonly') return (await import('./supplier-readonly.mjs')).collectSupplierPortal(options);
   throw new PortalError('configuration','Collegamento automatico da configurare e verificare');
 }
 

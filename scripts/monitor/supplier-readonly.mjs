@@ -1,0 +1,34 @@
+import {PortalError,checkInteractive,italianDate,amount} from './adapters.mjs';
+import {extractEmpuliaTables,cleanLink} from './empulia.mjs';
+function hasAuthenticatedMenu() {
+  return Array.from(document.querySelectorAll('a,button,[title],[alt]')).some(el=>
+    /^(?:esci|logout|log out|disconnetti)$/i.test((el.textContent || el.getAttribute('title') || el.getAttribute('alt') || '').trim())
+    || /logout|disconnetti/i.test(el.getAttribute('href') || ''));
+}
+export async function collectSupplierPortal({page,portal,credentials}) {
+  if(!credentials.username || !credentials.password)throw new PortalError('credentials','Credenziali del portale mancanti');
+  await page.goto(portal.loginUrl,{waitUntil:'domcontentloaded',timeout:25000});await checkInteractive(page);
+  const form=page.locator(portal.loginForm.form);
+  await form.locator(portal.loginForm.username).fill(credentials.username);
+  await form.locator(portal.loginForm.password).fill(credentials.password);
+  await form.locator(portal.loginForm.submit).click();
+  await page.waitForFunction(hasAuthenticatedMenu,null,{timeout:15000}).catch(()=>null);await checkInteractive(page);
+  if(!await page.evaluate(hasAuthenticatedMenu)) {
+    const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|accesso negato|dati[^\n]{0,30}non corrett|invalid (?:credentials|password)/i.test(await page.locator('body').innerText());
+    throw new PortalError(invalid ? 'credentials' : 'layout','Accesso al portale non confermato');
+  }
+  const discovery=await page.evaluate(()=>({headers:Array.from(document.querySelectorAll('th')).map(el=>(el.textContent || '').replace(/\s+/g,' ').trim()).slice(0,40),
+    lists:Array.from(document.querySelectorAll('a[href]')).filter(a=>/gare|bandi|inviti|richieste di offerta|comunicazioni|tenders|rfq/i.test(a.textContent)
+      && !/save|delete|submit|partecipa|presenta|iscrivi|logout|exit|invia|nuovo/i.test(a.href)).map(a=>({label:(a.textContent || '').replace(/\s+/g,' ').trim().slice(0,80),url:a.href})).slice(0,20)}));
+  discovery.lists=discovery.lists.map(link=>({...link,url:cleanLink(link.url,portal)})).filter(link=>link.url);
+  const rows=[];let pages=0;
+  for(const source of discovery.lists.slice(0,4)) {
+    if(Date.now()>=(portal.deadline || Infinity)-5000)break;
+    try{await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:15000});await checkInteractive(page);rows.push(...await page.evaluate(extractEmpuliaTables));pages++;}
+    catch(error){if(error.code==='interactive')throw error;}
+  }
+  const tenders=rows.map(raw=>({...raw,portalKey:portal.key,portale:portal.name,sourceUrl:cleanLink(raw.sourceUrl,portal) || portal.url,
+    publishedAt:italianDate(raw.publishedRaw),scadenza:italianDate(raw.deadlineRaw),base_asta:amount(raw.importoRaw),detailsPending:true}));
+  return {tenders:[...new Map(tenders.map(t=>[t.cig || t.num_rdo || t.titolo,t])).values()],pages,partial:true,discovery:{...discovery,authenticated:true},
+    message:discovery.lists.length ? 'Area riservata raggiunta. Elenchi gare, inviti e allegati da verificare completamente.' : 'Area riservata raggiunta; sezione gare non ancora individuata e verificata.'};
+}

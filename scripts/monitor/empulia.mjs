@@ -20,7 +20,7 @@ export function extractEmpuliaTables() {
   }
   return result;
 }
-function cleanLink(value,portal) {
+export function cleanLink(value,portal) {
   try {
     const url=new URL(value);if(url.protocol!=='https:' || !portal.allowedHosts.includes(url.hostname))return '';
     for(const key of Array.from(url.searchParams.keys()))if(/token|session|csrf|ticket|password|username|idazienda|^sid$/i.test(key))url.searchParams.delete(key);
@@ -39,18 +39,22 @@ export async function collectEmpulia({page,portal,credentials}) {
     const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|accesso negato|utente[^\n]{0,30}non (?:abilitato|valido)/i.test(await page.locator('body').innerText());
     throw new PortalError(invalid ? 'credentials' : 'layout','Accesso EmPULIA non confermato');
   }
-  const authenticated=await page.evaluate(()=>Array.from(document.querySelectorAll('a,button,[title],[alt]')).some(el=>
-    /^(?:esci|logout|disconnetti)$/i.test((el.textContent || el.getAttribute('title') || el.getAttribute('alt') || '').trim())
-    || /logout|disconnetti/i.test(el.getAttribute('href') || '')));
+  let authenticated=false;
+  for(const frame of page.frames()) {
+    await checkInteractive(frame);
+    authenticated ||= await frame.evaluate(()=>Array.from(document.querySelectorAll('a,button,[title],[alt]')).some(el=>
+      /\b(?:esci|logout|disconnetti|uscita)\b/i.test([el.textContent,el.getAttribute('title'),el.getAttribute('alt'),el.getAttribute('href')].filter(Boolean).join(' ')))).catch(()=>false);
+  }
   if(!authenticated)throw new PortalError('layout','Autenticazione EmPULIA da verificare');
-  const discovery=await page.evaluate(()=>({headers:Array.from(document.querySelectorAll('th')).map(el=>(el.textContent || '').replace(/\s+/g,' ').trim()).slice(0,40),
+  const structures=await Promise.all(page.frames().map(frame=>frame.evaluate(()=>({headers:Array.from(document.querySelectorAll('th')).map(el=>(el.textContent || '').replace(/\s+/g,' ').trim()).slice(0,40),
     lists:Array.from(document.querySelectorAll('a[href]')).filter(a=>/gare|bandi|inviti|richieste di offerta|comunicazioni/i.test(a.textContent)
-      && !/save|delete|submit|partecipa|presenta|iscrivi|logout|exit|invia|nuovo/i.test(a.href)).map(a=>({label:(a.textContent || '').replace(/\s+/g,' ').trim().slice(0,80),url:a.href})).slice(0,20)}));
+      && !/save|delete|submit|partecipa|presenta|iscrivi|logout|exit|invia|nuovo/i.test(a.href)).map(a=>({label:(a.textContent || '').replace(/\s+/g,' ').trim().slice(0,80),url:a.href})).slice(0,20)})).catch(()=>({headers:[],lists:[]}))));
+  const discovery={headers:[...new Set(structures.flatMap(s=>s.headers))],lists:structures.flatMap(s=>s.lists)};
   discovery.lists=discovery.lists.map(link=>({...link,url:cleanLink(link.url,portal)})).filter(link=>link.url);
-  const rows=await page.evaluate(extractEmpuliaTables);let pages=1;
+  const rows=(await Promise.all(page.frames().map(frame=>frame.evaluate(extractEmpuliaTables).catch(()=>[])))).flat();let pages=1;
   for(const source of discovery.lists.slice(0,4)) {
     if(Date.now()>=(portal.deadline || Infinity)-5000)break;
-    try{await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:15000});await checkInteractive(page);rows.push(...await page.evaluate(extractEmpuliaTables));pages++;}
+    try{await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:15000});await checkInteractive(page);rows.push(...(await Promise.all(page.frames().map(frame=>frame.evaluate(extractEmpuliaTables).catch(()=>[])))).flat());pages++;}
     catch(error){if(error.code==='interactive')throw error;}
   }
   const tenders=rows.map(raw=>({...raw,portalKey:portal.key,portale:portal.name,sourceUrl:cleanLink(raw.sourceUrl,portal) || portal.url,

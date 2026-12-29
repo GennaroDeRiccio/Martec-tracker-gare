@@ -22,12 +22,14 @@ export async function collectNet4market({page,portal,credentials,previous=[]}) {
   await email.fill(credentials.username);await password.fill(credentials.password);
   await page.getByText('Login',{exact:true}).first().click();
   await page.waitForFunction(()=>![...document.querySelectorAll('input[type="password"]')].some(el=>el.getClientRects().length)
-    || /credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|autenticazione fallita/i.test(document.body.innerText),null,{timeout:20000}).catch(()=>null);
+    || /credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|autenticazione fallita|accesso negato|utente[^\n]{0,40}non (?:abilitato|valido|trovato)|email[^\n]{0,40}non valid/i.test(document.body.innerText),null,{timeout:20000}).catch(()=>null);
   await checkInteractive(page);
   if(await password.isVisible().catch(()=>false)) {
-    const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|autenticazione fallita/i.test(await page.locator('body').innerText());
+    const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|autenticazione fallita|accesso negato|utente[^\n]{0,40}non (?:abilitato|valido|trovato)|email[^\n]{0,40}non valid/i.test(await page.locator('body').innerText());
     throw new PortalError(invalid ? 'credentials' : 'layout','Accesso Net4market non confermato');
   }
+  const bandi=page.getByText(/^BANDI DI GARA$/i).first();
+  if(await bandi.isVisible().catch(()=>false))await bandi.click();
   await page.waitForFunction(()=>/Elenco bandi e avvisi/.test(document.body.innerText),null,{timeout:15000});
   const rows=await page.evaluate(extractNet4marketListing);
   if(!rows.length)throw new PortalError('layout','Elenco Net4market non riconosciuto');

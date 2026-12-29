@@ -10,10 +10,31 @@ export async function retryPortal(task, {attempts = 3, sleep = ms => new Promise
   for(let attempt=1; attempt<=attempts; attempt++) {
     try { return {...await task(), attempts:attempt}; }
     catch(error) {
-      if(['interactive','credentials','configuration','budget'].includes(error.code) || attempt === attempts) { error.attempts=attempt; throw error; }
+      if(['interactive','credentials','configuration','budget','layout'].includes(error.code) || attempt === attempts) { error.attempts=attempt; throw error; }
       await sleep(attempt*5000);
     }
   }
+}
+export function portalPageStructure() {
+  const visible=el=>!!el.getClientRects().length;
+  return {inputNames:Array.from(document.querySelectorAll('input')).filter(visible).map(el=>({type:el.type,name:el.name || '',id:el.id || '',placeholder:el.placeholder || ''})).slice(0,12),
+    navigationLabels:[...new Set(Array.from(document.querySelectorAll('body *')).filter(el=>!el.children.length && /^(?:gare|bandi di gara|bandi e avvisi|comunicazioni|inviti|logout|esci|rdo|richieste di offerta)$/i.test((el.textContent || '').trim())).map(el=>(el.textContent || '').trim()))].slice(0,20),
+    formCount:document.querySelectorAll('form').length,tableCount:document.querySelectorAll('table').length,
+    hasLoginButton:Array.from(document.querySelectorAll('button,input[type="submit"]')).some(el=>visible(el) && /login|accedi|entra|accesso/i.test(el.textContent || el.getAttribute('value') || ''))};
+}
+export async function portalDiagnostics(context) {
+  let timer;
+  try {
+    const inspect=async()=>{
+      const page=context?.pages?.()[0];if(!page)return {available:false};
+      const frames=[];
+      for(const frame of page.frames().slice(0,3)) {
+        try{frames.push(await frame.evaluate(portalPageStructure));}catch{frames.push({available:false});}
+      }
+      return {frames};
+    };
+    return await Promise.race([inspect(),new Promise(resolve=>{timer=setTimeout(()=>resolve({available:false}),2000);})]);
+  }catch{return {available:false};}finally{clearTimeout(timer);}
 }
 export function isScheduledHour(now, config) {
   const hour = Number(new Intl.DateTimeFormat('it-IT',{timeZone:config.timezone || 'Europe/Rome',hour:'2-digit',hourCycle:'h23'}).format(now));
@@ -111,20 +132,22 @@ export async function main() {
         Object.assign(run,{status:'excluded',message:'Gestione manuale: accesso interattivo o automazione disabilitata.'});
       } else if(!portal.adapter) {
         Object.assign(run,{status:'pending',message:'Collegamento automatico da configurare e verificare.'});
-        if(oldRun?.discovery) run.discovery=oldRun.discovery;
-        else if(portal.url) {
+        const probeUrl=portal.discoveryUrl || portal.url;
+        if(oldRun?.discovery?.probeTarget===probeUrl && M.day(oldRun.discovery.checkedAt)===M.day(new Date())) run.discovery=oldRun.discovery;
+        else if(probeUrl) {
           let probeContext;
           try {
             probeContext=await browser.newContext({locale:'it-IT',timezoneId:'Europe/Rome'});
-            const host=new URL(portal.url).hostname;
+            const host=new URL(probeUrl).hostname;
             if(/localhost|^127\.|^10\.|^192\.168\.|^169\.254\.|^\[/.test(host)) throw new PortalError('configuration','Host non supportato');
             const probePage=await probeContext.newPage();
             await probeContext.route('**/*',route=>route.request().isNavigationRequest() && new URL(route.request().url()).hostname !== host ? route.abort() : route.continue());
-            run.discovery=await inspectPortal(probePage,{...portal,allowedHosts:[host]});
+            run.discovery=await inspectPortal(probePage,{...portal,url:probeUrl,allowedHosts:[host]});
+            run.discovery.probeTarget=probeUrl;
             if(run.discovery.hasCaptcha) Object.assign(run,{status:'excluded',excludedAt:new Date().toISOString(),message:'Conferma interattiva richiesta: gestione manuale.'});
           } catch(error) {
             if(error.code === 'interactive') Object.assign(run,{status:'excluded',excludedAt:new Date().toISOString(),message:'Identità digitale richiesta: gestione manuale.'});
-            else run.discovery={checkedAt:new Date().toISOString(),unavailable:true};
+            else run.discovery={checkedAt:new Date().toISOString(),unavailable:true,probeTarget:probeUrl};
           } finally {if(probeContext)await probeContext.close();}
         }
       } else {
@@ -167,6 +190,7 @@ export async function main() {
             message:[result.message,...archive.warnings].filter(Boolean).join(' '),lastSuccessAt:partial ? oldRun?.lastSuccessAt || '' : new Date().toISOString()});
           if(partial) failures++;
         } catch(error) {
+          run.diagnostics=await portalDiagnostics(context);
           const messages = {interactive:'Richiesta conferma interattiva: portale escluso dal monitor automatico.',
             credentials:'Credenziali mancanti o non valide: aggiornare la sezione Portali.',
             budget:'Il portale non ha completato il controllo nel tempo disponibile. Nuovo tentativo al prossimo orario.',
@@ -174,7 +198,7 @@ export async function main() {
             layout:'La pagina del portale è cambiata o la lettura è incompleta: collegamento da verificare.'};
           Object.assign(run,{status:error.code === 'interactive' ? 'excluded' : 'error',attempts:error.attempts || 1,
             errorCode:messages[error.code] ? error.code : error.name === 'TimeoutError' ? 'timeout' : 'network',
-            failureLocation:String(error.stack || '').match(/(?:adapters|start-http|net4market|empulia)\.mjs:(\d+):\d+/)?.[1] || '',
+            failureLocation:String(error.stack || '').match(/(?:adapters|start-http|net4market|empulia|supplier-readonly)\.mjs:(\d+):\d+/)?.[1] || '',
             excludedAt:error.code === 'interactive' ? oldRun?.excludedAt || new Date().toISOString() : '',
             message:messages[error.code] || 'Controllo non riuscito dopo i tentativi automatici. Nuovo controllo al prossimo orario.'});
           failures++;

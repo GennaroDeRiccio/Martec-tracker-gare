@@ -167,3 +167,25 @@ test('EmPULIA reads its existing labelled access code without publishing credent
   const registry=require('../monitor-core.js').registry([record],[]);
   assert.equal(JSON.stringify(registry).includes('TEST123'),false);assert.equal(JSON.stringify(registry).includes('test-password'),false);
 });
+test('failure diagnostics describe input structure without reading typed credentials',async()=>{
+  const {portalPageStructure,retryPortal}=await import('../scripts/monitor-gare-scanner.mjs');
+  const window=domino.createWindow('<form><input name="username" value="secret-user"><input name="password" type="password" value="secret-password"><button>Accedi</button></form>');
+  Object.defineProperty(window.Element.prototype,'getClientRects',{value(){return [{}];},configurable:true});
+  const result=vm.runInContext('('+portalPageStructure.toString()+')()',vm.createContext(window));
+  assert.equal(result.formCount,1);assert.equal(result.inputNames.length,2);
+  assert.equal(JSON.stringify(result).includes('secret-'),false);
+  let attempts=0;
+  await assert.rejects(retryPortal(async()=>{attempts++;throw Object.assign(new Error('layout changed'),{code:'layout'});},{sleep:async()=>{}}));
+  assert.equal(attempts,1);
+});
+test('reserved portal links retain procedure IDs and remove session or credential parameters',async()=>{
+  const {cleanLink}=await import('../scripts/monitor/empulia.mjs');
+  const portal={allowedHosts:['portal.example.invalid']};
+  assert.equal(cleanLink('https://portal.example.invalid/gara?id=42&token=secret&IDAZIENDA=company&password=secret#session',portal),'https://portal.example.invalid/gara?id=42');
+  assert.equal(cleanLink('https://external.invalid/gara?id=42',portal),'');assert.equal(cleanLink('javascript:submit()',portal),'');
+});
+test('an obsolete HTTP portal URL cannot remove a configured verified HTTPS address',()=>{
+  const M=require('../monitor-core.js');
+  const rows=M.registry([{nome:'Portale test',url:'http://portal.example.invalid/old'}],[{name:'Portale test',url:'https://portal.example.invalid/new'}]);
+  assert.equal(rows[0].url,'https://portal.example.invalid/new');
+});

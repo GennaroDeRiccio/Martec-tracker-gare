@@ -318,6 +318,72 @@
         "eproc.empulia.it"
       ],
       "maxPages": 1
+    },
+    {
+      "key": "nttdata",
+      "name": "NTT DATA",
+      "enabled": true,
+      "adapter": "supplier-readonly",
+      "accessMode": "password",
+      "url": "https://sp2.it.nttdata-emea.com/sportal/",
+      "loginUrl": "https://sp2.it.nttdata-emea.com/sportal/",
+      "allowedHosts": [
+        "sp2.it.nttdata-emea.com"
+      ],
+      "documentHosts": [
+        "sp2.it.nttdata-emea.com"
+      ],
+      "loginForm": {
+        "form": "form#loginForm",
+        "username": "input[name=\"username\"]",
+        "password": "input[name=\"password\"]",
+        "submit": "button[type=\"submit\"]"
+      }
+    },
+    {
+      "key": "portalest",
+      "name": "PORTALE ST",
+      "enabled": true,
+      "adapter": "supplier-readonly",
+      "accessMode": "password",
+      "url": "https://stmicroelectronics.sicureasy-7.com/core/accedi",
+      "loginUrl": "https://stmicroelectronics.sicureasy-7.com/core/accedi",
+      "allowedHosts": [
+        "stmicroelectronics.sicureasy-7.com"
+      ],
+      "documentHosts": [
+        "stmicroelectronics.sicureasy-7.com"
+      ],
+      "loginForm": {
+        "form": "form#login_form",
+        "username": "input[name=\"unam\"]",
+        "password": "input[name=\"theacc\"]",
+        "submit": "button[type=\"submit\"]"
+      }
+    },
+    {
+      "key": "acquedottopugliese",
+      "name": "ACQUEDOTTO PUGLIESE",
+      "url": "https://appalti.aqp.it/web/login.html",
+      "discoveryUrl": "https://appalti.aqp.it/esop/guest/go/public/login/supplier"
+    },
+    {
+      "key": "govcittavaticano",
+      "name": "GOV. CITTÀ VATICANO",
+      "url": "https://www.bandipubblicigovernatorato.va/ba/static/home",
+      "discoveryUrl": "https://www.bandipubblicigovernatorato.va/ba/static/home"
+    },
+    {
+      "key": "italo",
+      "name": "ITALO",
+      "url": "https://eprocurement.italospa.italotreno.it/epp/loginMe",
+      "discoveryUrl": "https://eprocurement.italospa.italotreno.it/epp/loginMe"
+    },
+    {
+      "key": "sintel",
+      "name": "SINTEL",
+      "url": "https://www.sintel.regione.lombardia.it/fwep/welcomeSintel.do",
+      "discoveryUrl": "https://www.sintel.regione.lombardia.it/fwep/welcomeSintel.do"
     }
   ],
   "projectRef": "womgimfjiwkzyewtfiup"
