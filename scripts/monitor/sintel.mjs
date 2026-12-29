@@ -3,7 +3,9 @@ import {hasAuthenticatedMenu,readSupplierArea} from './supplier-readonly.mjs';
 export async function collectSintel({page,portal,credentials}) {
   if(!credentials.username || !credentials.password)throw new PortalError('credentials','Credenziali SINTEL mancanti');
   await page.goto(portal.loginUrl,{waitUntil:'domcontentloaded',timeout:30000});
-  const traditional=page.getByRole('link',{name:/Nome utente e password/i}).first();
+  const cookie=page.getByRole('button',{name:/dismiss cookie message|chiudi.*cookie/i}).first();
+  if(await cookie.isVisible().catch(()=>false))await cookie.click({timeout:3000});
+  const traditional=page.getByRole('link',{name:/Nome utente e password|Username and password|User name and password/i}).first();
   await traditional.waitFor({state:'visible',timeout:20000});await traditional.click();
   const user=page.getByPlaceholder('Digita il tuo nome utente');
   await user.waitFor({state:'visible',timeout:15000});

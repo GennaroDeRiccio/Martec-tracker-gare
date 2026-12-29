@@ -75,13 +75,20 @@
     return JSON.stringify([item.titolo, item.descrizione, item.scadenza, item.base_asta, item.ente, item.cig,
       (item.documents || []).map(d => [d.url, d.name]).sort()]);
   }
+  function sameProcedureSource(previous,item) {
+    const before=identity(previous),after=identity(item);
+    if(before.startsWith('cig:') && after.startsWith('cig:') && before!==after)return false;
+    if(portalKey(previous)===portalKey(item) && previous.num_rdo && item.num_rdo && text(previous.num_rdo)!==text(item.num_rdo))return false;
+    const url=safeUrl(item.sourceUrl || item.url);
+    return !!url && sources(previous).some(source=>source.portalKey===portalKey(item) && source.url===url);
+  }
   function mergeTenders(existing, incoming, at = new Date().toISOString()) {
     const result = existing.map(row => ({...row}));
     for(const raw of incoming) {
       const item = {...raw, portalKey:portalKey(raw), sourceUrl:safeUrl(raw.sourceUrl || raw.url)};
       if(!item.sourceUrl || !item.titolo) continue;
       const index = result.findIndex(previous => identity(previous) === identity(item) ||
-        sources(previous).some(source => source.url === item.sourceUrl));
+        sameProcedureSource(previous,item));
       if(index < 0) {
         result.push({...item, id:item.id || 'mon-'+slug(identity(item)), sources:sources(item),
           firstFoundAt:item.firstFoundAt || item.foundAt || at, foundAt:item.firstFoundAt || item.foundAt || at,
@@ -107,7 +114,7 @@
   function overlay(tenders, preferences) {
     const result = mergeTenders([], tenders);
     for(const saved of preferences || []) {
-      const item = result.find(row => row.id === saved.id || identity(row) === identity(saved));
+      const item = result.find(row => row.id === saved.id || identity(row) === identity(saved) || sameProcedureSource(row,saved));
       if(item) {
         for(const key of ['status','following','importedGaraId','userNote']) if(key in saved) item[key] = saved[key];
       } else result.push({...saved, portalKey:portalKey(saved), relevant:relevant(saved)});

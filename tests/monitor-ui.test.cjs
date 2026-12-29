@@ -221,7 +221,7 @@ test('optional screen diagnostics redact credential literals, URLs and bearer va
 });
 test('Net4market public details retain full subject, CIG and closing time',async()=>{
   const {extractNet4marketDetail}=await import('../scripts/monitor/net4market.mjs');
-  const window=domino.createWindow('<div>Ente: ASI</div>\n<div>Oggetto: Fornitura di sensori per il laboratorio</div>\n<div>Data chiusura: 15/02/2027</div>\n<div>Ora chiusura: 12:00</div>\n<table><tr><td>1</td><td>B123456789</td><td>Strumenti</td><td></td></tr></table>');
+  const window=domino.createWindow('<div>Ente: ASI</div>\n<div>Oggetto: Fornitura di sensori per il laboratorio</div>\n<div>Data chiusura: 15/02/2027</div>\n<div>Ora chiusura: 12:00</div>\n<table><tr><td></td><td>1</td><td>B123456789</td><td>Strumenti</td><td></td></tr></table>');
   Object.defineProperty(window.document.body,'innerText',{value:'Ente: ASI\nOggetto: Fornitura di sensori per il laboratorio\nData chiusura: 15/02/2027\nOra chiusura: 12:00',configurable:true});
   const result=vm.runInContext('('+extractNet4marketDetail.toString()+')()',vm.createContext(window));
   assert.equal(result.titolo,'Fornitura di sensori per il laboratorio');assert.equal(result.cig,'B123456789');assert.equal(result.deadlineRaw,'15/02/2027 12:00');
@@ -231,4 +231,17 @@ test('AQP procedure tables preserve their real reference and link',async()=>{
   const window=domino.createWindow('<table><tr><th>Codice</th><th>Titolo</th><th>Data chiusura</th><th>Stato</th></tr><tr><td>rdo_42</td><td><a href="/esop/gara/42">Fornitura di sensori</a></td><td>15/02/2027 12:00</td><td>Pubblicata</td></tr></table>','https://appalti.aqp.it/');
   const rows=vm.runInContext('('+extractAqpListings.toString()+')()',vm.createContext(window));
   assert.equal(rows.length,1);assert.equal(rows[0].num_rdo,'rdo_42');assert.equal(rows[0].sourceUrl,'https://appalti.aqp.it/esop/gara/42');assert.equal(rows[0].publishedRaw,'');
+});
+test('procedures sharing a portal landing page remain distinct by reference or CIG',()=>{
+  const M=require('../monitor-core.js');
+  const common={portalKey:'aqp',sourceUrl:'https://portal.example.invalid/',titolo:'Fornitura di sensori'};
+  assert.equal(M.mergeTenders([],[{...common,num_rdo:'rdo_1'},{...common,num_rdo:'rdo_2'}]).length,2);
+  assert.equal(M.mergeTenders([],[{...common,num_rdo:'rdo_1',cig:'B123456789'},{...common,num_rdo:'rdo_1',cig:'B987654321'}]).length,2);
+});
+test('a follow preference survives a new CIG and a merged portal provenance',()=>{
+  const M=require('../monitor-core.js'),url='https://asi.example.invalid/gara/42';
+  const old={id:'old-asi',portalKey:'asi',sourceUrl:url,num_rdo:'SR42',titolo:'Sensori',following:true};
+  const merged={id:'canonical',portalKey:'fareappalti',num_rdo:'FA42',cig:'B123456789',sourceUrl:'https://fare.example.invalid/42',titolo:'Sensori',
+    sources:[{portalKey:'fareappalti',url:'https://fare.example.invalid/42'},{portalKey:'asi',url}]};
+  const rows=M.overlay([merged],[old]);assert.equal(rows.length,1);assert.equal(rows[0].following,true);
 });

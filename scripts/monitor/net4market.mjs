@@ -32,7 +32,7 @@ export function extractNet4marketDetail() {
   const cigs=[];
   for(const row of Array.from(document.querySelectorAll('tr'))) {
     const cells=Array.from(row.children).filter(el=>el.tagName==='TD').map(el=>(el.textContent || '').replace(/\s+/g,' ').trim());
-    if(cells.length===4 && /^\d+$/.test(cells[0]) && /^[A-Z0-9]{10}$/i.test(cells[1]))cigs.push(cells[1]);
+    for(let i=1;i<cells.length;i++)if(/^\d+$/.test(cells[i-1]) && /^[A-Z0-9]{10}$/i.test(cells[i]))cigs.push(cells[i]);
   }
   return {titolo:read('Oggetto'),ente:read('Ente'),description:read('Testo'),openingRaw:read('Data apertura'),deadlineRaw:[read('Data chiusura'),read('Ora chiusura')].filter(Boolean).join(' '),cig:cigs[0] || '',
     documents:Array.from(document.querySelectorAll('a[href]')).filter(a=>/\.(?:pdf|zip|docx?|xlsx?|p7m)(?:[?#]|$)/i.test(a.href)).map(a=>({name:(a.textContent || 'Documento').trim(),url:a.href}))};

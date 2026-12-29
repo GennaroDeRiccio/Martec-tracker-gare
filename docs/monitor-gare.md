@@ -59,6 +59,6 @@ Un controllo mancante viene segnalato dopo 90 minuti di tolleranza, considerando
 
 ## Verifiche
 
-`npm test`: 36 test per deduplicazione, revisioni, preferenze, date italiane, retry, esclusioni, credenziali non esposte, salvataggi concorrenti, quota e versionamento documenti; test DOM per navigazione, filtri, schede, follow e importazione; regressioni cloud sync esistenti.
+`npm test`: 38 test per deduplicazione, revisioni, preferenze, date italiane, retry, esclusioni, credenziali non esposte, salvataggi concorrenti, quota e versionamento documenti; test DOM per navigazione, filtri, schede, follow e importazione; regressioni cloud sync esistenti.
 
 Dashboard desktop e scheda gara responsive 402×874 verificate in Safari su una demo isolata. I dati della demo non sono stati salvati nel database. I test locali e la verifica visiva non sostituiscono le prove reali delle fonti, riportate separatamente.
