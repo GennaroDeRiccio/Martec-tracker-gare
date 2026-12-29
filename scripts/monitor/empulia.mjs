@@ -24,7 +24,7 @@ export function extractEmpuliaTables() {
 export function cleanLink(value,portal) {
   try {
     const url=new URL(value);if(url.protocol!=='https:' || !portal.allowedHosts.includes(url.hostname))return '';
-    for(const key of Array.from(url.searchParams.keys()))if(/token|session|csrf|ticket|password|username|idazienda|^sid$/i.test(key))url.searchParams.delete(key);
+    for(const key of Array.from(url.searchParams.keys()))if(/token|session|csrf|ticket|password|username|idazienda|^sid$|^_ncp$/i.test(key))url.searchParams.delete(key);
     url.hash='';return url.href;
   }catch{return '';}
 }

@@ -25,10 +25,20 @@ export async function readSupplierArea({page,portal}) {
     lists:Array.from(document.querySelectorAll('a[href]')).filter(a=>/gare|bandi|inviti|richieste di offerta|comunicazioni|tenders|rfq/i.test(a.textContent)
       && !/save|delete|submit|partecipa|presenta|iscrivi|logout|exit|invia|nuovo/i.test(a.href)).map(a=>({label:(a.textContent || '').replace(/\s+/g,' ').trim().slice(0,80),url:a.href})).slice(0,20)}));
   discovery.lists=discovery.lists.map(link=>({...link,url:cleanLink(link.url,portal)})).filter(link=>link.url);
+  const parser=portal.key==='acquedottopugliese' ? (await import('./aqp.mjs')).extractAqpListings : extractEmpuliaTables;
   const rows=[];let pages=0;
+  discovery.views=[];
+  for(const name of portal.readOnlyMenus || []) {
+    if(Date.now()>=(portal.deadline || Infinity)-15000)break;
+    const link=page.getByText(name,{exact:true}).first();if(!await link.isVisible().catch(()=>false))continue;
+    try{await link.click({timeout:5000});await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>null);await checkInteractive(page);
+      rows.push(...await page.evaluate(parser));pages++;
+      discovery.views.push({name,headers:await page.locator('th,[role="columnheader"]').allTextContents()});
+    }catch(error){if(error.code==='interactive')throw error;}
+  }
   for(const source of discovery.lists.slice(0,4)) {
     if(Date.now()>=(portal.deadline || Infinity)-5000)break;
-    try{await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:15000});await checkInteractive(page);rows.push(...await page.evaluate(extractEmpuliaTables));pages++;}
+    try{await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:15000});await checkInteractive(page);rows.push(...await page.evaluate(parser));pages++;}
     catch(error){if(error.code==='interactive')throw error;}
   }
   const tenders=rows.map(raw=>({...raw,portalKey:portal.key,portale:portal.name,sourceUrl:cleanLink(raw.sourceUrl,portal) || portal.url,

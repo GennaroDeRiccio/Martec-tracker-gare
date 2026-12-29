@@ -145,7 +145,7 @@ export async function main() {
         lastSuccessAt:oldRun?.lastSuccessAt || '',nextPage:oldRun?.nextPage || '',coverageComplete:oldRun?.coverageComplete || false,
         excludedAt:oldRun?.excludedAt || '',status:'pending',count:0};
       if(!portal.enabled || portal.excluded) {
-        Object.assign(run,{status:'excluded',message:'Gestione manuale: accesso interattivo o automazione disabilitata.'});
+        Object.assign(run,{status:'excluded',message:portal.manualReason || 'Gestione manuale: accesso interattivo o automazione disabilitata.'});
       } else if(!portal.adapter) {
         Object.assign(run,{status:'pending',message:'Collegamento automatico da configurare e verificare.'});
         const probeUrl=portal.discoveryUrl || portal.url;

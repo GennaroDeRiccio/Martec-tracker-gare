@@ -289,9 +289,9 @@
     {
       "key": "eav",
       "name": "EAV",
-      "enabled": true,
+      "enabled": false,
       "adapter": "net4market",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://app.albofornitori.it/alboeproc/albo_eav",
       "loginUrl": "https://app.albofornitori.it/alboeproc/albo_eav",
       "searchUrl": "https://app.albofornitori.it/alboeproc/albo_eav",
@@ -301,14 +301,15 @@
       "documentHosts": [
         "app.albofornitori.it"
       ],
-      "maxPages": 1
+      "maxPages": 1,
+      "manualReason": "Il portale richiede una modifica delle credenziali: gestione manuale."
     },
     {
       "key": "empulia",
       "name": "EMPULIA",
-      "enabled": true,
+      "enabled": false,
       "adapter": "empulia",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://eproc.empulia.it/application",
       "loginUrl": "https://eproc.empulia.it/application",
       "allowedHosts": [
@@ -317,7 +318,8 @@
       "documentHosts": [
         "eproc.empulia.it"
       ],
-      "maxPages": 1
+      "maxPages": 1,
+      "manualReason": "Richiesta presa visione delle attività prima dell’accesso: gestione manuale."
     },
     {
       "key": "nttdata",
@@ -339,14 +341,15 @@
         "password": "input[name=\"password\"]",
         "submit": "button[type=\"submit\"]"
       },
-      "notes": "Verificato il 29/12/2026: richiesta conferma interattiva; gestione manuale."
+      "notes": "Verificato il 29/12/2026: richiesta conferma interattiva; gestione manuale.",
+      "manualReason": "Richiesta conferma a sei cifre: gestione manuale."
     },
     {
       "key": "portalest",
       "name": "PORTALE ST",
-      "enabled": true,
+      "enabled": false,
       "adapter": "supplier-readonly",
-      "accessMode": "password",
+      "accessMode": "manual",
       "url": "https://stmicroelectronics.sicureasy-7.com/core/accedi",
       "loginUrl": "https://stmicroelectronics.sicureasy-7.com/core/accedi",
       "allowedHosts": [
@@ -360,7 +363,10 @@
         "username": "input[name=\"unam\"]",
         "password": "input[name=\"theacc\"]",
         "submit": "button[type=\"submit\"]"
-      }
+      },
+      "notes": "Documenti e qualifiche del fornitore: escluso dalla raccolta gare su indicazione dell’utente.",
+      "monitorMode": "manual",
+      "manualReason": "Portale dedicato a documenti e qualifiche del fornitore: escluso dalla raccolta gare."
     },
     {
       "key": "acquedottopugliese",
@@ -382,7 +388,12 @@
         "username": "input#login",
         "password": "input#password",
         "submit": "button[type=\"submit\"],input[type=\"submit\"]"
-      }
+      },
+      "readOnlyMenus": [
+        "RdO",
+        "RdI",
+        "Avvisi in Area Pubblica"
+      ]
     },
     {
       "key": "govcittavaticano",
@@ -407,7 +418,8 @@
         "username": "input[placeholder*=\"email\" i]",
         "password": "input[type=\"password\"]",
         "submit": "button:has-text(\"Accedi\")"
-      }
+      },
+      "manualReason": "Richiesto reCAPTCHA: gestione manuale."
     },
     {
       "key": "italo",

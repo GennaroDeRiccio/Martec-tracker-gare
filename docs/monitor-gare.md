@@ -11,11 +11,14 @@ Il database contiene **342 risultati**, circa **106 kB** di payload monitor. L�
 | CNR URP | Raccolta e salvataggio effettivi; recupero storico e schede ancora parziali |
 | FareAppalti | Login e raccolta effettivi nella banca dati corrente; paginazione e documenti parziali |
 | START | Timeout dal server anche con normali richieste HTTP; nessun login completato |
-| ASI, EAV, EmPULIA | Adattatori distinti pubblicati; verifica delle aree riservate in corso, non dichiarati operativi |
-| AQP, SINTEL, ST | Flussi di accesso preparati sulle pagine reali; prove in corso |
+| ASI | Adattatori distinti pubblicati; verifica delle aree riservate in corso, non dichiarati operativi |
+| AQP, SINTEL | Flussi di accesso preparati sulle pagine reali; prove in corso |
 | Italo | Il portale configurato restituisce 503; ricognizione periodica, lettore gare ancora da completare |
 | MePA, Città della Scienza, IIT, C.U.C. | Gestione manuale per identità digitale/interazione richiesta |
 | ATAC, ENEA, UniSannio, Ferrara, Trieste, Salerno, Sapienza, Vanvitelli | Gestione manuale: verifica anti-bot visibile; diverse istanze indicano anche SSO obbligatorio |
+| EmPULIA | Accesso riuscito, ma lista di attività con presa visione richiesta prima dell’ingresso: gestione manuale |
+| EAV | Gestione manuale: il portale richiede una modifica delle credenziali |
+| ST / Sicureasy | Documenti e qualifiche fornitore, fuori dalla raccolta gare come confermato dall’utente |
 | NTT DATA | Gestione manuale: richiesta conferma a sei cifre dopo login |
 | Governatorato Città del Vaticano | Gestione manuale: reCAPTCHA visibile nel login corrente |
 
@@ -56,6 +59,6 @@ Un controllo mancante viene segnalato dopo 90 minuti di tolleranza, considerando
 
 ## Verifiche
 
-`npm test`: 34 test per deduplicazione, revisioni, preferenze, date italiane, retry, esclusioni, credenziali non esposte, salvataggi concorrenti, quota e versionamento documenti; test DOM per navigazione, filtri, schede, follow e importazione; regressioni cloud sync esistenti.
+`npm test`: 36 test per deduplicazione, revisioni, preferenze, date italiane, retry, esclusioni, credenziali non esposte, salvataggi concorrenti, quota e versionamento documenti; test DOM per navigazione, filtri, schede, follow e importazione; regressioni cloud sync esistenti.
 
 Dashboard desktop e scheda gara responsive 402×874 verificate in Safari su una demo isolata. I dati della demo non sono stati salvati nel database. I test locali e la verifica visiva non sostituiscono le prove reali delle fonti, riportate separatamente.
