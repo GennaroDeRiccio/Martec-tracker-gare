@@ -268,6 +268,56 @@
         "start.toscana.it"
       ],
       "maxPages": 20
+    },
+    {
+      "key": "agenziaspazialeitaliana",
+      "name": "AGENZIA SPAZIALE ITALIANA",
+      "enabled": true,
+      "adapter": "net4market",
+      "accessMode": "password",
+      "url": "https://app.albofornitori.it/alboeproc/albo_asi",
+      "loginUrl": "https://app.albofornitori.it/alboeproc/albo_asi",
+      "searchUrl": "https://app.albofornitori.it/alboeproc/albo_asi",
+      "allowedHosts": [
+        "app.albofornitori.it"
+      ],
+      "documentHosts": [
+        "app.albofornitori.it"
+      ],
+      "maxPages": 1
+    },
+    {
+      "key": "eav",
+      "name": "EAV",
+      "enabled": true,
+      "adapter": "net4market",
+      "accessMode": "password",
+      "url": "https://app.albofornitori.it/alboeproc/albo_eav",
+      "loginUrl": "https://app.albofornitori.it/alboeproc/albo_eav",
+      "searchUrl": "https://app.albofornitori.it/alboeproc/albo_eav",
+      "allowedHosts": [
+        "app.albofornitori.it"
+      ],
+      "documentHosts": [
+        "app.albofornitori.it"
+      ],
+      "maxPages": 1
+    },
+    {
+      "key": "empulia",
+      "name": "EMPULIA",
+      "enabled": true,
+      "adapter": "empulia",
+      "accessMode": "password",
+      "url": "https://eproc.empulia.it/application",
+      "loginUrl": "https://eproc.empulia.it/application",
+      "allowedHosts": [
+        "eproc.empulia.it"
+      ],
+      "documentHosts": [
+        "eproc.empulia.it"
+      ],
+      "maxPages": 1
     }
   ],
   "projectRef": "womgimfjiwkzyewtfiup"

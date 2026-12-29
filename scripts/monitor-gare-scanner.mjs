@@ -19,12 +19,18 @@ export function isScheduledHour(now, config) {
   const hour = Number(new Intl.DateTimeFormat('it-IT',{timeZone:config.timezone || 'Europe/Rome',hour:'2-digit',hourCycle:'h23'}).format(now));
   return (config.allowedHours || [9,13,17]).includes(hour);
 }
+export function portalCompanyCode(record) {
+  const explicit=record.companyCode || record.codiceDitta || record.codiceAccesso || record.idazienda || '';
+  if(explicit)return String(explicit).trim();
+  const found=String(record.note || '').match(/(?:codice\s*(?:di\s*)?(?:accesso|ditta|azienda)?|id[\s_.-]*azienda)[\s:=.-]+([A-Z0-9][A-Z0-9_.-]*)/i)?.[1] || '';
+  return /^(?:accesso|ditta|azienda|di|utente|password|id)$/i.test(found) ? '' : found;
+}
 export function portalPlans(saved, config, runs = []) {
   return M.registry(saved,config.portals || [],runs).map(summary => {
     const options = (config.portals || []).find(p => M.portalKey(p) === summary.key) || {};
     const record = saved.find(p => M.portalKey(p) === summary.key) || {};
     return {...options,...summary,enabled:options.enabled !== false && !summary.excluded,
-      credentials:{username:record.username || process.env[options.usernameSecret || ''] || '',
+      credentials:{companyCode:portalCompanyCode(record),username:record.username || process.env[options.usernameSecret || ''] || '',
         password:record.password || process.env[options.passwordSecret || ''] || ''}};
   });
 }
@@ -157,6 +163,7 @@ export async function main() {
           const partial = result.partial || archive.warnings.length > 0;
           Object.assign(run,{status:partial ? 'partial' : 'success',attempts:result.attempts,count:result.tenders.length,pages:result.pages,
             nextPage:result.nextPage || '',coverageComplete:result.coverageComplete || false,
+            ...(result.discovery ? {discovery:result.discovery} : {}),
             message:[result.message,...archive.warnings].filter(Boolean).join(' '),lastSuccessAt:partial ? oldRun?.lastSuccessAt || '' : new Date().toISOString()});
           if(partial) failures++;
         } catch(error) {
@@ -167,7 +174,7 @@ export async function main() {
             layout:'La pagina del portale è cambiata o la lettura è incompleta: collegamento da verificare.'};
           Object.assign(run,{status:error.code === 'interactive' ? 'excluded' : 'error',attempts:error.attempts || 1,
             errorCode:messages[error.code] ? error.code : error.name === 'TimeoutError' ? 'timeout' : 'network',
-            failureLocation:String(error.stack || '').match(/(?:adapters|start-http)\.mjs:(\d+):\d+/)?.[1] || '',
+            failureLocation:String(error.stack || '').match(/(?:adapters|start-http|net4market|empulia)\.mjs:(\d+):\d+/)?.[1] || '',
             excludedAt:error.code === 'interactive' ? oldRun?.excludedAt || new Date().toISOString() : '',
             message:messages[error.code] || 'Controllo non riuscito dopo i tentativi automatici. Nuovo controllo al prossimo orario.'});
           failures++;

@@ -151,3 +151,19 @@ test('START HTTP detects visible challenges but allows hidden widgets',async()=>
   assert.throws(()=>checkStartInteractive(startDocument('<div class="frc-captcha"></div>',url),url),e=>e.code==='interactive');
   assert.doesNotThrow(()=>checkStartInteractive(startDocument('<div hidden><div class="frc-captcha"></div></div>',url),url));
 });
+test('Net4market preserves opening date without inventing a publication date',async()=>{
+  const {extractNet4marketListing}=await import('../scripts/monitor/net4market.mjs');
+  const window=domino.createWindow('<table><tr><td>Ente</td><td>Protocollo</td><td>Oggetto</td><td>Stato</td><td>Data apertura</td><td>Data chiusura</td><td></td></tr><tr><td>ASI</td><td>SR123</td><td><span title="Fornitura di sensori per il laboratorio">Fornitura di sensori...</span></td><td>Indetta</td><td>22/12/2026</td><td>15/02/2027</td><td></td></tr></table>');
+  const rows=vm.runInContext('('+extractNet4marketListing.toString()+')()',vm.createContext(window));
+  assert.equal(rows.length,1);assert.equal(rows[0].titolo,'Fornitura di sensori per il laboratorio');
+  assert.equal(rows[0].openingRaw,'22/12/2026');assert.equal(rows[0].publishedAt,undefined);
+});
+test('EmPULIA reads its existing labelled access code without publishing credential fields',async()=>{
+  const {portalCompanyCode,portalPlans}=await import('../scripts/monitor-gare-scanner.mjs');
+  const record={nome:'EMPULIA',url:'https://eproc.empulia.it/application',username:'test-user',password:'test-password',note:'Codice di accesso: TEST123\nAltro promemoria'};
+  assert.equal(portalCompanyCode(record),'TEST123');assert.equal(portalCompanyCode({note:'ID AZIENDA = TEST456'}),'TEST456');
+  assert.equal(portalCompanyCode({note:'Promemoria senza credenziali'}),'');
+  const plan=portalPlans([record],{portals:[]})[0];assert.equal(plan.credentials.companyCode,'TEST123');
+  const registry=require('../monitor-core.js').registry([record],[]);
+  assert.equal(JSON.stringify(registry).includes('TEST123'),false);assert.equal(JSON.stringify(registry).includes('test-password'),false);
+});

@@ -276,6 +276,8 @@ export async function collectPortal(options) {
   if(options.portal.adapter === 'portale-appalti') return collectPortaleAppalti(options);
   if(options.portal.adapter === 'start') return collectStart(options);
   if(options.portal.adapter === 'start-http') return (await import('./start-http.mjs')).collectStartHttp(options);
+  if(options.portal.adapter === 'net4market') return (await import('./net4market.mjs')).collectNet4market(options);
+  if(options.portal.adapter === 'empulia') return (await import('./empulia.mjs')).collectEmpulia(options);
   throw new PortalError('configuration','Collegamento automatico da configurare e verificare');
 }
 
