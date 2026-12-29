@@ -24,18 +24,30 @@ export function portalPageStructure() {
     inputNames:Array.from(document.querySelectorAll('input')).filter(visible).map(el=>({type:el.type,name:el.name || '',id:el.id || '',placeholder:el.placeholder || ''})).slice(0,12),
     navigationLabels:[...new Set(Array.from(document.querySelectorAll('body *')).filter(el=>!el.children.length && /^(?:gare|bandi di gara|bandi e avvisi|comunicazioni|inviti|logout|esci|rdo|richieste di offerta)$/i.test((el.textContent || '').trim())).map(el=>(el.textContent || '').trim()))].slice(0,20),
     formCount:document.querySelectorAll('form').length,tableCount:document.querySelectorAll('table').length,
+    screenText:body.slice(0,2200),
     hasLoginButton:Array.from(document.querySelectorAll('button,input[type="submit"]')).some(el=>visible(el) && /login|accedi|entra|accesso/i.test(el.textContent || el.getAttribute('value') || ''))};
 }
-export async function portalDiagnostics(context) {
+export function redactPortalScreen(value,credentials={}) {
+  let result=String(value || '');
+  for(const secret of Object.values(credentials).filter(v=>typeof v==='string' && v.length>=2).sort((a,b)=>b.length-a.length)) {
+    result=result.replace(new RegExp(secret.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),'[riservato]');
+  }
+  return result.replace(/https?:\/\/\S+/gi,'[collegamento]').replace(/Bearer\s+\S+/gi,'[riservato]').slice(0,1800);
+}
+export async function portalDiagnostics(context,credentials={}) {
   let timer;
   try {
     const inspect=async()=>{
-      const page=context?.pages?.()[0];if(!page)return {available:false};
+      const pages=context?.pages?.() || [];
+      const page=pages.filter(candidate=>!candidate.isClosed()).at(-1);if(!page)return {available:false};
       const frames=[];
       for(const frame of page.frames().slice(0,3)) {
-        try{frames.push(await frame.evaluate(portalPageStructure));}catch{frames.push({available:false});}
+        try{const structure=await frame.evaluate(portalPageStructure);
+          if(process.env.MONITOR_DEBUG==='1')structure.screenText=redactPortalScreen(structure.screenText,credentials);else delete structure.screenText;
+          frames.push(structure);
+        }catch{frames.push({available:false});}
       }
-      return {frames};
+      return {pageCount:pages.length,frames};
     };
     return await Promise.race([inspect(),new Promise(resolve=>{timer=setTimeout(()=>resolve({available:false}),2000);})]);
   }catch{return {available:false};}finally{clearTimeout(timer);}
@@ -194,7 +206,7 @@ export async function main() {
             message:[result.message,...archive.warnings].filter(Boolean).join(' '),lastSuccessAt:partial ? oldRun?.lastSuccessAt || '' : new Date().toISOString()});
           if(partial) failures++;
         } catch(error) {
-          run.diagnostics=await portalDiagnostics(context);
+          run.diagnostics=await portalDiagnostics(context,portal.credentials);
           const messages = {interactive:'Richiesta conferma interattiva: portale escluso dal monitor automatico.',
             credentials:'Credenziali mancanti o non valide: aggiornare la sezione Portali.',
             budget:'Il portale non ha completato il controllo nel tempo disponibile. Nuovo tentativo al prossimo orario.',

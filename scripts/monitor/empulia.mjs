@@ -11,9 +11,10 @@ export function extractEmpuliaTables() {
     for(const row of rows.slice(1)) {
       const cells=Array.from(row.cells || []),title=compact(cells[titleIndex]?.textContent);if(title.length<5)continue;
       const link=Array.from(cells[titleIndex].querySelectorAll('a[href]')).find(a=>/^https:/.test(a.href));
+      const num_rdo=read(cells,/^registro di sistema$|^protocollo$|^codice (?:gara|procedura)$/),cig=read(cells,/^cig$/).match(/\b[A-Z0-9]{10}\b/i)?.[0] || '';
+      if(!num_rdo && !cig)continue;
       result.push({titolo:title,descrizione:title,sourceUrl:link?.href || '',
-        num_rdo:read(cells,/^registro di sistema$|^protocollo$|^codice (?:gara|procedura)$/),
-        cig:read(cells,/^cig$/).match(/\b[A-Z0-9]{10}\b/i)?.[0] || '',ente:read(cells,/^ente$|stazione appaltante/),
+        num_rdo,cig,ente:read(cells,/^ente$|stazione appaltante/),
         publishedRaw:read(cells,/pubblicazione/),deadlineRaw:read(cells,/scadenza|termine.*offert/),
         importoRaw:read(cells,/importo|base.*asta/),sourceStatus:read(cells,/^stato$/)});
     }
@@ -27,14 +28,17 @@ export function cleanLink(value,portal) {
     url.hash='';return url.href;
   }catch{return '';}
 }
-export async function collectEmpulia({page,portal,credentials}) {
+export async function collectEmpulia({page,context,portal,credentials}) {
   if(!credentials.companyCode || !credentials.username || !credentials.password)throw new PortalError('credentials','Servono codice di accesso, nome utente e password EmPULIA');
   await page.goto(portal.loginUrl,{waitUntil:'domcontentloaded',timeout:25000});await checkInteractive(page);
   await page.locator('#login_idazienda').fill(credentials.companyCode);
   await page.locator('#login_username').fill(credentials.username);
   await page.locator('#login_password').fill(credentials.password);
   await page.locator('#submit1').click();
-  await page.waitForLoadState('networkidle',{timeout:15000}).catch(()=>null);await checkInteractive(page);
+  await page.waitForLoadState('networkidle',{timeout:15000}).catch(()=>null);
+  const activePages=(context?.pages?.() || [page]).filter(candidate=>!candidate.isClosed());
+  if(activePages.length>1) {page=activePages.at(-1);await page.waitForLoadState('domcontentloaded',{timeout:10000}).catch(()=>null);}
+  await checkInteractive(page);
   if(await page.locator('#login_password').isVisible().catch(()=>false)) {
     const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|accesso negato|utente[^\n]{0,30}non (?:abilitato|valido)/i.test(await page.locator('body').innerText());
     throw new PortalError(invalid ? 'credentials' : 'layout','Accesso EmPULIA non confermato');

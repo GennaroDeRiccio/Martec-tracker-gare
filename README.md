@@ -37,7 +37,7 @@ Il monitor comprende una panoramica dei portali e degli avvisi, una pagina per p
 
 I controlli sono configurati alle **09:00, 13:00 e 17:00 Europe/Rome**, tutti i giorni. La schedulazione può subire ritardi. Gli errori temporanei hanno fino a due tentativi aggiuntivi; credenziali errate e richieste interattive non vengono ritentate. I portali SPID/OTP/conferma interattiva sono esclusi dal monitor e restano nella sezione Portali.
 
-**Stato: pubblicazione e attivazione avviate sul cloud.** Schema monitor e bucket privato creati e verificati; workflow riattivato con orari 9/13/17. La prima prova CNR ha salvato 15 procedure con copertura parziale. FareAppalti ha segnalato un accesso non riuscito; la verifica del login e delle otto istanze Portale Appalti/UBUY è in corso. Gli altri portali restano esplicitamente da configurare o in gestione manuale: non è dichiarata una copertura completa delle aree riservate.
+**Stato: monitor pubblicato e collegato, integrazione delle fonti ancora parziale.** Il database contiene 342 risultati verificati; CNR e FareAppalti raccolgono dati reali. Il workflow è attivo alle 9/13/17 Europe/Rome. START va in timeout dal server; gli altri accessi e gli allegati non ancora verificati restano segnalati come incompleti. I portali con identità digitale, OTP o CAPTCHA vengono gestiti manualmente. Vedi [stato e limiti del monitor](docs/monitor-gare.md).
 
 Per attivare:
 

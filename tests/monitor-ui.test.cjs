@@ -204,3 +204,18 @@ test('a hidden logout label cannot validate a page that still shows a login pass
   Object.defineProperty(window.Element.prototype,'getClientRects',{value(){return this.hidden ? [] : [{}];},configurable:true});
   assert.equal(vm.runInContext('('+hasAuthenticatedMenu.toString()+')()',vm.createContext(window)),false);
 });
+test('supplier messages without a tender reference are not imported as tenders',async()=>{
+  const {extractEmpuliaTables}=await import('../scripts/monitor/empulia.mjs');
+  const html='<table><tr><th>Oggetto</th><th>Data</th></tr><tr><td>Promemoria amministrativo</td><td>29/12/2026</td></tr></table><table><tr><th>Oggetto</th><th>Registro di sistema</th><th>Data pubblicazione</th></tr><tr><td>Fornitura di sensori</td><td>TEST001</td><td>29/12/2026</td></tr></table>';
+  const window=domino.createWindow(html,'https://portal.example.invalid/');
+  const rows=vm.runInContext('('+extractEmpuliaTables.toString()+')()',vm.createContext(window));
+  assert.equal(rows.length,1);assert.equal(rows[0].num_rdo,'TEST001');assert.equal(rows[0].titolo,'Fornitura di sensori');
+});
+test('optional screen diagnostics redact credential literals, URLs and bearer values',async()=>{
+  const {redactPortalScreen}=await import('../scripts/monitor-gare-scanner.mjs');
+  const password='[]\\(*?+.$^|{}';
+  const value=redactPortalScreen('User PRIVATE@example.invalid Password '+password+' Codice TEST123 https://example.invalid/?token=secret Bearer secret',{username:'private@example.invalid',password,companyCode:'TEST123'});
+  assert.equal(value.includes(password),false);assert.equal(value.includes('PRIVATE@example.invalid'),false);
+  assert.equal(value.includes('TEST123'),false);assert.equal(value.includes('token='),false);assert.equal(value.includes('Bearer secret'),false);
+  assert.equal(redactPortalScreen('ordinary text',{password:'a.b'}),'ordinary text');
+});

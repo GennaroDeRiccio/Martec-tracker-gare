@@ -13,7 +13,7 @@ export function extractNet4marketListing() {
   for(const grid of Array.from(document.querySelectorAll('.x-grid3'))) {
     const headers=Array.from(grid.querySelectorAll('.x-grid3-header .x-grid3-hd-inner')).map(el=>compact(el.textContent).toLowerCase());
     const index=pattern=>headers.findIndex(label=>pattern.test(label));
-    const titleIndex=index(/^oggetto$|descrizione gara|^titolo$/);
+    const titleIndex=index(/^oggetto(?: gara| della gara| procedura)?$|descrizione gara|^titolo$/);
     if(titleIndex<0 || !headers.some(label=>/cig|protocollo|codice gara|scadenza|chiusura|apertura/.test(label)))continue;
     for(const row of Array.from(grid.querySelectorAll('.x-grid3-row'))) {
       const cells=Array.from(row.querySelectorAll('.x-grid3-cell-inner'));

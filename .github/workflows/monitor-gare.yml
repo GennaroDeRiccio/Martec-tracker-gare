@@ -11,6 +11,10 @@ on:
         description: "Limite pagine per una prova; 0 usa la configurazione"
         required: false
         default: "0"
+      debug:
+        description: "Diagnostica riservata con dati di accesso rimossi"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 9,13,17 * * *"
       timezone: "Europe/Rome"
@@ -50,6 +54,7 @@ jobs:
           FAREAPPALTI_PASSWORD: ${{ secrets.FAREAPPALTI_PASSWORD }}
           # A delayed scheduled run must still recover publications.
           SCANNER_FORCE: "1"
+          MONITOR_DEBUG: ${{ inputs.debug && '1' || '0' }}
           MONITOR_PORTALS: ${{ inputs.portals || '' }}
           MONITOR_MAX_PAGES: ${{ inputs.max_pages || '0' }}
         run: node scripts/monitor-gare-scanner.mjs
