@@ -53,8 +53,18 @@ export async function checkInteractive(page) {
   const otp = page.locator('input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="verification" i]');
   for(let i=0; i<await otp.count(); i++) if(await otp.nth(i).isVisible()) throw new PortalError('interactive', 'Il portale richiede un codice o una conferma: gestione manuale');
   const body = await page.locator('body').count() ? await page.locator('body').innerText() : '';
+  const codeFields=page.locator('input[id="codeFirst"],input[id="codeSecond"],input[id="codeThird"],input[id="codeForth"],input[id="codeFifth"],input[id="codeSixth"]');
+  if(await codeFields.count()===6) {
+    let visible=0;for(let i=0;i<6;i++)if(await codeFields.nth(i).isVisible())visible++;
+    if(visible===6)throw new PortalError('interactive','Codice di conferma richiesto: gestione manuale');
+  }
+  const passwords=page.locator('input[type="password"]');let visiblePasswords=0;
+  for(let i=0;i<await passwords.count();i++)if(await passwords.nth(i).isVisible())visiblePasswords++;
+  if(visiblePasswords>=2 && /nuova password|cambia password|modifica password|conferma password|password scadut/i.test(body))throw new PortalError('interactive','Modifica delle credenziali richiesta: gestione manuale');
+
   const password = await page.locator('input[type="password"]').first().isVisible().catch(() => false);
-  const loginRoute=/login|auth\.wp|signin|\/sso(?:\/|$)/i.test(page.url());
+  const loginRoute=/login|auth\.wp|signin|SSLAuthServlet|\/sso(?:\/|$)/i.test(page.url());
+  if(!password && loginRoute && /inserisci.{0,30}(?:codice|otp)|codice.{0,40}(?:sms|temporaneo|usa e getta)/i.test(body)) throw new PortalError('interactive','Codice di conferma richiesto: gestione manuale');
   if(!password && loginRoute && /entra con spid|accedi con spid|accedi con cie|conferma (?:l.accesso|sull.app)|verifica di essere umano/i.test(body)) {
     throw new PortalError('interactive', 'Il portale richiede identità digitale o conferma interattiva: gestione manuale');
   }
@@ -279,6 +289,7 @@ export async function collectPortal(options) {
   if(options.portal.adapter === 'net4market') return (await import('./net4market.mjs')).collectNet4market(options);
   if(options.portal.adapter === 'empulia') return (await import('./empulia.mjs')).collectEmpulia(options);
   if(options.portal.adapter === 'supplier-readonly') return (await import('./supplier-readonly.mjs')).collectSupplierPortal(options);
+  if(options.portal.adapter === 'sintel') return (await import('./sintel.mjs')).collectSintel(options);
   throw new PortalError('configuration','Collegamento automatico da configurare e verificare');
 }
 

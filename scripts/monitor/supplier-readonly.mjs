@@ -1,22 +1,26 @@
 import {PortalError,checkInteractive,italianDate,amount} from './adapters.mjs';
 import {extractEmpuliaTables,cleanLink} from './empulia.mjs';
-function hasAuthenticatedMenu() {
+export function hasAuthenticatedMenu() {
+  if(Array.from(document.querySelectorAll('input[type="password"]')).some(el=>el.getClientRects().length))return false;
   return Array.from(document.querySelectorAll('a,button,[title],[alt]')).some(el=>
-    /^(?:esci|logout|log out|disconnetti)$/i.test((el.textContent || el.getAttribute('title') || el.getAttribute('alt') || '').trim())
+    /\b(?:esci|logout|log out|disconnetti)\b/i.test([el.textContent,el.getAttribute('title'),el.getAttribute('alt')].filter(Boolean).join(' '))
     || /logout|disconnetti/i.test(el.getAttribute('href') || ''));
 }
 export async function collectSupplierPortal({page,portal,credentials}) {
   if(!credentials.username || !credentials.password)throw new PortalError('credentials','Credenziali del portale mancanti');
   await page.goto(portal.loginUrl,{waitUntil:'domcontentloaded',timeout:25000});await checkInteractive(page);
   const form=page.locator(portal.loginForm.form);
-  await form.locator(portal.loginForm.username).fill(credentials.username);
-  await form.locator(portal.loginForm.password).fill(credentials.password);
-  await form.locator(portal.loginForm.submit).click();
+  await form.locator(portal.loginForm.username).first().fill(credentials.username);
+  await form.locator(portal.loginForm.password).first().fill(credentials.password);
+  await form.locator(portal.loginForm.submit).first().click();
   await page.waitForFunction(hasAuthenticatedMenu,null,{timeout:15000}).catch(()=>null);await checkInteractive(page);
   if(!await page.evaluate(hasAuthenticatedMenu)) {
     const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|accesso negato|dati[^\n]{0,30}non corrett|invalid (?:credentials|password)/i.test(await page.locator('body').innerText());
     throw new PortalError(invalid ? 'credentials' : 'layout','Accesso al portale non confermato');
   }
+  return readSupplierArea({page,portal});
+}
+export async function readSupplierArea({page,portal}) {
   const discovery=await page.evaluate(()=>({headers:Array.from(document.querySelectorAll('th')).map(el=>(el.textContent || '').replace(/\s+/g,' ').trim()).slice(0,40),
     lists:Array.from(document.querySelectorAll('a[href]')).filter(a=>/gare|bandi|inviti|richieste di offerta|comunicazioni|tenders|rfq/i.test(a.textContent)
       && !/save|delete|submit|partecipa|presenta|iscrivi|logout|exit|invia|nuovo/i.test(a.href)).map(a=>({label:(a.textContent || '').replace(/\s+/g,' ').trim().slice(0,80),url:a.href})).slice(0,20)}));

@@ -189,3 +189,18 @@ test('an obsolete HTTP portal URL cannot remove a configured verified HTTPS addr
   const rows=M.registry([{nome:'Portale test',url:'http://portal.example.invalid/old'}],[{name:'Portale test',url:'https://portal.example.invalid/new'}]);
   assert.equal(rows[0].url,'https://portal.example.invalid/new');
 });
+test('six individual confirmation-code boxes stop NTT-style authentication',async()=>{
+  const {checkInteractive}=await import('../scripts/monitor/adapters.mjs');
+  const window=domino.createWindow('<input id="codeFirst"><input id="codeSecond"><input id="codeThird"><input id="codeForth"><input id="codeFifth"><input id="codeSixth">');
+  const page={url:()=> 'https://portal.example.invalid/auth',locator(selector){
+    const nodes=Array.from(window.document.querySelectorAll(selector));
+    return {count:async()=>nodes.length,nth:i=>({isVisible:async()=>!!nodes[i]}),first:()=>({isVisible:async()=>!!nodes[0]}),innerText:async()=> 'Codice di conferma'};
+  }};
+  await assert.rejects(checkInteractive(page),e=>e.code==='interactive');
+});
+test('a hidden logout label cannot validate a page that still shows a login password field',async()=>{
+  const {hasAuthenticatedMenu}=await import('../scripts/monitor/supplier-readonly.mjs');
+  const window=domino.createWindow('<input type="password"><a hidden href="/logout">Logout</a>');
+  Object.defineProperty(window.Element.prototype,'getClientRects',{value(){return this.hidden ? [] : [{}];},configurable:true});
+  assert.equal(vm.runInContext('('+hasAuthenticatedMenu.toString()+')()',vm.createContext(window)),false);
+});

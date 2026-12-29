@@ -322,9 +322,9 @@
     {
       "key": "nttdata",
       "name": "NTT DATA",
-      "enabled": true,
+      "enabled": false,
       "adapter": "supplier-readonly",
-      "accessMode": "password",
+      "accessMode": "interactive",
       "url": "https://sp2.it.nttdata-emea.com/sportal/",
       "loginUrl": "https://sp2.it.nttdata-emea.com/sportal/",
       "allowedHosts": [
@@ -338,7 +338,8 @@
         "username": "input[name=\"username\"]",
         "password": "input[name=\"password\"]",
         "submit": "button[type=\"submit\"]"
-      }
+      },
+      "notes": "Verificato il 29/12/2026: richiesta conferma interattiva; gestione manuale."
     },
     {
       "key": "portalest",
@@ -365,13 +366,48 @@
       "key": "acquedottopugliese",
       "name": "ACQUEDOTTO PUGLIESE",
       "url": "https://appalti.aqp.it/web/login.html",
-      "discoveryUrl": "https://appalti.aqp.it/esop/guest/go/public/login/supplier"
+      "discoveryUrl": "https://appalti.aqp.it/esop/guest/go/public/login/supplier",
+      "enabled": true,
+      "adapter": "supplier-readonly",
+      "accessMode": "password",
+      "loginUrl": "https://appalti.aqp.it/esop/guest/go/public/login/supplier",
+      "allowedHosts": [
+        "appalti.aqp.it"
+      ],
+      "documentHosts": [
+        "appalti.aqp.it"
+      ],
+      "loginForm": {
+        "form": "form:has(input#password)",
+        "username": "input#login",
+        "password": "input#password",
+        "submit": "button[type=\"submit\"],input[type=\"submit\"]"
+      }
     },
     {
       "key": "govcittavaticano",
       "name": "GOV. CITTÀ VATICANO",
       "url": "https://www.bandipubblicigovernatorato.va/ba/static/home",
-      "discoveryUrl": "https://www.bandipubblicigovernatorato.va/ba/static/home"
+      "discoveryUrl": "https://www.bandipubblicigovernatorato.va/ba/static/home",
+      "enabled": false,
+      "adapter": "supplier-readonly",
+      "accessMode": "interactive",
+      "loginUrl": "https://www.bandipubblicigovernatorato.va/ba/static/login/auth",
+      "allowedHosts": [
+        "www.bandipubblicigovernatorato.va",
+        "bandipubblicigovernatorato.va"
+      ],
+      "documentHosts": [
+        "www.bandipubblicigovernatorato.va",
+        "bandipubblicigovernatorato.va"
+      ],
+      "notes": "Verificato il 29/12/2026: richiesta conferma interattiva; gestione manuale.",
+      "loginForm": {
+        "form": "body",
+        "username": "input[placeholder*=\"email\" i]",
+        "password": "input[type=\"password\"]",
+        "submit": "button:has-text(\"Accedi\")"
+      }
     },
     {
       "key": "italo",
@@ -383,7 +419,19 @@
       "key": "sintel",
       "name": "SINTEL",
       "url": "https://www.sintel.regione.lombardia.it/fwep/welcomeSintel.do",
-      "discoveryUrl": "https://www.sintel.regione.lombardia.it/fwep/welcomeSintel.do"
+      "discoveryUrl": "https://www.sintel.regione.lombardia.it/fwep/welcomeSintel.do",
+      "enabled": true,
+      "adapter": "sintel",
+      "accessMode": "password",
+      "loginUrl": "https://www.sintel.regione.lombardia.it/fwep/welcomeSintel.do",
+      "allowedHosts": [
+        "www.sintel.regione.lombardia.it",
+        "idpcwrapper.crs.lombardia.it",
+        "idpcrlmain.crs.lombardia.it"
+      ],
+      "documentHosts": [
+        "www.sintel.regione.lombardia.it"
+      ]
     }
   ],
   "projectRef": "womgimfjiwkzyewtfiup"

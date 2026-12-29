@@ -1,0 +1,20 @@
+import {PortalError,checkInteractive} from './adapters.mjs';
+import {hasAuthenticatedMenu,readSupplierArea} from './supplier-readonly.mjs';
+export async function collectSintel({page,portal,credentials}) {
+  if(!credentials.username || !credentials.password)throw new PortalError('credentials','Credenziali SINTEL mancanti');
+  await page.goto(portal.loginUrl,{waitUntil:'domcontentloaded',timeout:30000});
+  const traditional=page.getByRole('link',{name:/Nome utente e password/i}).first();
+  await traditional.waitFor({state:'visible',timeout:20000});await traditional.click();
+  const user=page.getByPlaceholder('Digita il tuo nome utente');
+  await user.waitFor({state:'visible',timeout:15000});
+  if(new URL(page.url()).hostname!=='idpcrlmain.crs.lombardia.it')throw new PortalError('configuration','Provider SINTEL da verificare');
+  await user.fill(credentials.username);await page.locator('input[type="password"]').first().fill(credentials.password);
+  await page.getByRole('button',{name:'Prosegui',exact:true}).click();
+  await page.waitForLoadState('networkidle',{timeout:10000}).catch(()=>null);await checkInteractive(page);
+  await page.waitForFunction(hasAuthenticatedMenu,null,{timeout:10000}).catch(()=>null);await checkInteractive(page);
+  if(!await page.evaluate(hasAuthenticatedMenu)) {
+    const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|utente[^\n]{0,40}non (?:valido|trovato)|accesso negato/i.test(await page.locator('body').innerText());
+    throw new PortalError(invalid ? 'credentials' : 'layout','Accesso SINTEL non confermato');
+  }
+  return readSupplierArea({page,portal});
+}

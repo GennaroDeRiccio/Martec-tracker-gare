@@ -17,7 +17,11 @@ export async function retryPortal(task, {attempts = 3, sleep = ms => new Promise
 }
 export function portalPageStructure() {
   const visible=el=>!!el.getClientRects().length;
-  return {inputNames:Array.from(document.querySelectorAll('input')).filter(visible).map(el=>({type:el.type,name:el.name || '',id:el.id || '',placeholder:el.placeholder || ''})).slice(0,12),
+  const body=document.body?.innerText || '';
+  return {credentialRejected:/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|login[^\n]{0,20}(?:errat|fallit)|utente[^\n]{0,30}non (?:abilitato|valido|trovato)|accesso negato|account bloccato/i.test(body),
+    passwordChangeRequired:/nuova password|cambia password|modifica password|conferma password|password scadut/i.test(body),
+    gridHeaders:Array.from(document.querySelectorAll('th,.x-grid3-hd-inner')).map(el=>(el.textContent || '').replace(/\s+/g,' ').trim()).slice(0,40),
+    inputNames:Array.from(document.querySelectorAll('input')).filter(visible).map(el=>({type:el.type,name:el.name || '',id:el.id || '',placeholder:el.placeholder || ''})).slice(0,12),
     navigationLabels:[...new Set(Array.from(document.querySelectorAll('body *')).filter(el=>!el.children.length && /^(?:gare|bandi di gara|bandi e avvisi|comunicazioni|inviti|logout|esci|rdo|richieste di offerta)$/i.test((el.textContent || '').trim())).map(el=>(el.textContent || '').trim()))].slice(0,20),
     formCount:document.querySelectorAll('form').length,tableCount:document.querySelectorAll('table').length,
     hasLoginButton:Array.from(document.querySelectorAll('button,input[type="submit"]')).some(el=>visible(el) && /login|accedi|entra|accesso/i.test(el.textContent || el.getAttribute('value') || ''))};
@@ -198,7 +202,7 @@ export async function main() {
             layout:'La pagina del portale è cambiata o la lettura è incompleta: collegamento da verificare.'};
           Object.assign(run,{status:error.code === 'interactive' ? 'excluded' : 'error',attempts:error.attempts || 1,
             errorCode:messages[error.code] ? error.code : error.name === 'TimeoutError' ? 'timeout' : 'network',
-            failureLocation:String(error.stack || '').match(/(?:adapters|start-http|net4market|empulia|supplier-readonly)\.mjs:(\d+):\d+/)?.[1] || '',
+            failureLocation:String(error.stack || '').match(/(?:adapters|start-http|net4market|empulia|supplier-readonly|sintel)\.mjs:(\d+):\d+/)?.[1] || '',
             excludedAt:error.code === 'interactive' ? oldRun?.excludedAt || new Date().toISOString() : '',
             message:messages[error.code] || 'Controllo non riuscito dopo i tentativi automatici. Nuovo controllo al prossimo orario.'});
           failures++;
