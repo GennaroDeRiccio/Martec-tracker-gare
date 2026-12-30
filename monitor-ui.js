@@ -175,6 +175,7 @@ function renderMonitorCard(item) {
   return '<article class="mon-tender"><div class="mon-tender-top"><span class="mon-small">'+escHtml(item.ente || 'Ente non indicato')+'</span><div class="mon-actions">'
     +(MartecMonitor.relevant(item) ? monBadge('relevant','Pertinente a Martec') : '')+((MartecMonitor.following(item)) ? monBadge('success','Da seguire') : '')+'</div></div>'
     +'<h3>'+monButton('detail',escHtml(item.titolo || item.descrizione),item.id,'mon-tender-title')+'</h3><div class="mon-meta"><span>Scadenza: <strong>'+escHtml(fmtD(item.scadenza) || 'Non indicata')+'</strong></span><span>Importo: <strong>'+(item.base_asta ? monitorEuro(item.base_asta) : 'Non indicato')+'</strong></span><span>CIG / RdO: '+escHtml(item.cig || item.num_rdo || 'Non indicato')+'</span></div>'
+    +(item.interestDeadline ? '<p class="mon-small">Interesse da esprimere entro: <strong>'+escHtml(fmtD(item.interestDeadline))+'</strong></p>' : '')
     +'<div class="mon-actions">'+monButton('detail',icon('description')+' Scheda e documenti',item.id)+monButton('follow',icon(MartecMonitor.following(item) ? 'bookmark_added' : 'bookmark_add')+' '+(MartecMonitor.following(item) ? 'Non seguire più' : 'Da seguire'),item.id)+'</div></article>';
 }
 function renderMonitorDetail() {
@@ -183,7 +184,7 @@ function renderMonitorDetail() {
   const fact=(label,value) => '<div><dt>'+label+'</dt><dd>'+escHtml(value || 'Non indicato')+'</dd></div>';
   return monBreadcrumbs(true)+monCloudAlert()+'<article class="mon-detail"><div class="mon-actions">'+(MartecMonitor.relevant(item) ? monBadge('relevant','Pertinente a Martec') : '')+monBadge('pending',normalizeMonitorStatus(item) === 'IMPORTATA' ? 'Importata nella Lista Gare' : 'Opportunità')+'</div><h2 style="margin-top:14px">'+escHtml(item.titolo || item.descrizione)+'</h2>'
     +'<dl class="mon-facts">'+fact('Ente',item.ente)+fact('CIG',item.cig)+fact('Numero procedura / RdO',item.num_rdo)+fact('Tipologia',item.tipologia)
-    +fact('Importo',item.base_asta ? monitorEuro(item.base_asta) : '')+fact('Scadenza',fmtD(item.scadenza))+fact('Pubblicazione',fmtD(item.publishedAt))
+    +fact('Importo',item.base_asta ? monitorEuro(item.base_asta) : '')+fact('Scadenza',fmtD(item.scadenza))+(item.interestDeadline ? fact('Interesse da esprimere entro',fmtD(item.interestDeadline)) : '')+fact('Pubblicazione',fmtD(item.publishedAt))
     +fact('Prima rilevazione',monTime(item.firstFoundAt || item.foundAt))+fact('Ultima verifica della scheda',monTime(item.lastSeenAt))+'</dl>'
     +'<div class="mon-actions">'+monButton('follow',icon(MartecMonitor.following(item) ? 'bookmark_added' : 'bookmark_add')+' '+(MartecMonitor.following(item) ? 'Non seguire più' : 'Da seguire'),item.id)
     +(item.status === 'IMPORTATA' ? monButton('imported','Apri in Lista Gare',item.id,'btn btn-p btn-sm') : monButton('import','Importa in Lista Gare',item.id,'btn btn-p btn-sm'))+'</div>'

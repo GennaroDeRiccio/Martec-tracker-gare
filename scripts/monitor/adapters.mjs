@@ -205,7 +205,7 @@ export async function authenticateFare({page,context,credentials,authUrl}) {
   const status=response.status();
   if(status===401)throw new PortalError('credentials','Credenziali rifiutate dal portale');
   if(status===403 || status>=300 && status<400)throw new PortalError('layout','Autenticazione non consentita dal portale: verificare accesso');
-  if(status!==200)throw new PortalError('network','Servizio di autenticazione non disponibile');
+  if(status<200 || status>=300)throw Object.assign(new PortalError('network','Servizio di autenticazione non disponibile'),{httpStatus:status});
   const session=await response.json().catch(()=>null);
   if(typeof session?.accessToken!=='string' || session.accessToken.length<20)
     throw new PortalError('layout','Risposta di autenticazione non riconosciuta');

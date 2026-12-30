@@ -228,9 +228,10 @@ test('Net4market public details retain full subject, CIG and closing time',async
 });
 test('AQP procedure tables preserve their real reference and link',async()=>{
   const {extractAqpListings}=await import('../scripts/monitor/aqp.mjs');
-  const window=domino.createWindow('<table><tr><th>Codice</th><th>Titolo</th><th>Data chiusura</th><th>Stato</th></tr><tr><td>rdo_42</td><td><a href="/esop/gara/42">Fornitura di sensori</a></td><td>15/02/2027 12:00</td><td>Pubblicata</td></tr></table>','https://appalti.aqp.it/');
+  const window=domino.createWindow('<table><tr><th>Codice</th><th>Titolo</th><th>Data chiusura</th><th>Tempo limite per esprimere interesse</th><th>Stato</th></tr><tr><td>rdo_42</td><td><a href="/esop/gara/42">Fornitura di sensori</a></td><td>15/02/2027 12:00</td><td>20/01/2027 12:00</td><td>Pubblicata</td></tr></table>','https://appalti.aqp.it/');
   const rows=vm.runInContext('('+extractAqpListings.toString()+')()',vm.createContext(window));
   assert.equal(rows.length,1);assert.equal(rows[0].num_rdo,'rdo_42');assert.equal(rows[0].sourceUrl,'https://appalti.aqp.it/esop/gara/42');assert.equal(rows[0].publishedRaw,'');
+  assert.equal(rows[0].deadlineRaw,'15/02/2027 12:00');assert.equal(rows[0].interestDeadlineRaw,'20/01/2027 12:00');
 });
 test('procedures sharing a portal landing page remain distinct by reference or CIG',()=>{
   const M=require('../monitor-core.js');

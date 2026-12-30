@@ -22,7 +22,7 @@ export async function collectSupplierPortal({page,portal,credentials}) {
 }
 export async function readSupplierArea({page,portal}) {
   const discovery=await page.evaluate(()=>({headers:Array.from(document.querySelectorAll('th')).map(el=>(el.textContent || '').replace(/\s+/g,' ').trim()).slice(0,40),
-    lists:Array.from(document.querySelectorAll('a[href]')).filter(a=>/gare|bandi|inviti|richieste di offerta|comunicazioni|tenders|rfq/i.test(a.textContent)
+    lists:Array.from(document.querySelectorAll('a[href]')).filter(a=>/gare|bandi|inviti|richieste di offerta|comunicazioni|tenders|rfq|^\s*rd[io]\s*$|avvisi in area pubblica/i.test(a.textContent)
       && !/save|delete|submit|partecipa|presenta|iscrivi|logout|exit|invia|nuovo/i.test(a.href)).map(a=>({label:(a.textContent || '').replace(/\s+/g,' ').trim().slice(0,80),url:a.href})).slice(0,20)}));
   discovery.lists=discovery.lists.map(link=>({...link,url:cleanLink(link.url,portal)})).filter(link=>link.url);
   const parser=portal.key==='acquedottopugliese' ? (await import('./aqp.mjs')).extractAqpListings : extractEmpuliaTables;
@@ -57,7 +57,7 @@ export async function readSupplierArea({page,portal}) {
     catch(error){if(error.code==='interactive')throw error;}
   }
   const tenders=rows.map(raw=>({...raw,portalKey:portal.key,portale:portal.name,sourceUrl:cleanLink(raw.sourceUrl,portal) || portal.url,
-    publishedAt:italianDate(raw.publishedRaw),scadenza:italianDate(raw.deadlineRaw),base_asta:amount(raw.importoRaw),detailsPending:true}));
+    publishedAt:italianDate(raw.publishedRaw),scadenza:italianDate(raw.deadlineRaw),interestDeadline:italianDate(raw.interestDeadlineRaw),base_asta:amount(raw.importoRaw),detailsPending:true}));
   return {tenders:[...new Map(tenders.map(t=>[t.cig || t.num_rdo || t.titolo,t])).values()],pages,partial:true,discovery:{...discovery,authenticated:true},
     message:discovery.lists.length ? 'Area riservata raggiunta. Elenchi gare, inviti e allegati da verificare completamente.' : 'Area riservata raggiunta; sezione gare non ancora individuata e verificata.'};
 }

@@ -31,7 +31,7 @@ test('FareAppalti session stays on the verified origins and rejected sign-in can
   await assert.rejects(authenticateFare({page,context,credentials,authUrl}),e=>e.code==='credentials');
   assert.equal(installed.length,0);assert.equal(calls[0].options.maxRedirects,0);
   assert.deepEqual(calls[0].options.data,{email:credentials.username,password:credentials.password});
-  context.request.post=async()=>({status:()=>200,json:async()=>({accessToken:'test-session-token-long-enough'})});
+  context.request.post=async()=>({status:()=>201,json:async()=>({accessToken:'test-session-token-long-enough'})});
   await authenticateFare({page,context,credentials,authUrl});
   assert.deepEqual(installed,['test-session-token-long-enough']);
 });

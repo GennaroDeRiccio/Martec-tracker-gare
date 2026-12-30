@@ -5,7 +5,11 @@ export async function collectSintel({page,portal,credentials}) {
   await page.goto(portal.loginUrl,{waitUntil:'domcontentloaded',timeout:30000});
   const cookie=page.getByRole('button',{name:/dismiss cookie message|chiudi.*cookie/i}).first();
   if(await cookie.isVisible().catch(()=>false))await cookie.click({timeout:3000});
-  const traditional=page.getByText(/^(?:Nome utente e password|Username and password|User name and password)$/i).filter({visible:true}).first();
+  const traditional=page.getByText(/Nome\s+utente\s+e\s+password|User\s*name\s+and\s+password/i).filter({visible:true}).first();
+  if(!await traditional.isVisible().catch(()=>false)) {
+    const other=page.getByText(/Oppure utilizza altri metodi di accesso/i).filter({visible:true}).first();
+    if(await other.isVisible().catch(()=>false))await other.click({timeout:5000});
+  }
   await traditional.waitFor({state:'visible',timeout:20000});await traditional.click();
   const user=page.getByPlaceholder('Digita il tuo nome utente');
   await user.waitFor({state:'visible',timeout:15000});

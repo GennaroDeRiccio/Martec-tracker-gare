@@ -13,7 +13,7 @@ export function extractAqpListings() {
       const read=pattern=>{const i=index(pattern);return i<0 ? '' : compact(cells[i]?.textContent);};
       const link=cells[titleIndex]?.querySelector('a[href]') || cells[refIndex]?.querySelector('a[href]');
       result.push({titolo,descrizione:titolo,num_rdo,cig:read(/^cig$/).match(/\b[A-Z0-9]{10}\b/i)?.[0] || '',
-        sourceUrl:link?.href || '',ente:'Acquedotto Pugliese',publishedRaw:read(/pubblicazione/),deadlineRaw:read(/scadenza|chiusura|termine/),importoRaw:read(/importo|valore|base.*asta/),sourceStatus:read(/^stato$/)});
+        sourceUrl:link?.href || '',ente:'Acquedotto Pugliese',publishedRaw:read(/pubblicazione/),deadlineRaw:read(/scadenza|chiusura|termine/),interestDeadlineRaw:read(/tempo limite per esprimere interesse/),importoRaw:read(/importo|valore|base.*asta/),sourceStatus:read(/^stato$/)});
     }
   }
   return result;

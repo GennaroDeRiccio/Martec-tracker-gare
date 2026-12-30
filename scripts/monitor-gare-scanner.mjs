@@ -21,6 +21,7 @@ export function portalPageStructure() {
   const body=document.body?.innerText || '';
   return {credentialRejected:/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|login[^\n]{0,20}(?:errat|fallit)|utente[^\n]{0,30}non (?:abilitato|valido|trovato)|accesso negato|account bloccato/i.test(body),
     passwordChangeRequired:/nuova password|cambia password|modifica password|conferma password|password scadut/i.test(body),
+    authenticationChoices:/Servizio di autenticazione/.test(body) ? Array.from(document.querySelectorAll('body *')).filter(el=>(el.textContent || '').length<130 && /Nome\s+utente[\s\S]*password|Oppure utilizza altri metodi/i.test(el.textContent || '')).slice(-12).map(el=>({tag:el.tagName,role:el.getAttribute('role'),visible:visible(el),label:(el.textContent || '').replace(/\s+/g,' ').trim(),parents:[el.parentElement,el.parentElement?.parentElement].filter(Boolean).map(p=>({tag:p.tagName,id:p.id,className:p.className}))})) : [],
     gridHeaders:Array.from(document.querySelectorAll('th,.x-grid3-hd-inner')).map(el=>(el.textContent || '').replace(/\s+/g,' ').trim()).slice(0,40),
     inputNames:Array.from(document.querySelectorAll('input')).filter(visible).map(el=>({type:el.type,name:el.name || '',id:el.id || '',placeholder:el.placeholder || ''})).slice(0,12),
     navigationLabels:[...new Set(Array.from(document.querySelectorAll('body *')).filter(el=>!el.children.length && /^(?:gare|bandi di gara|bandi e avvisi|comunicazioni|inviti|logout|esci|rdo|richieste di offerta)$/i.test((el.textContent || '').trim())).map(el=>(el.textContent || '').trim()))].slice(0,20),
@@ -230,6 +231,7 @@ export async function main() {
             layout:'La pagina del portale è cambiata o la lettura è incompleta: collegamento da verificare.'};
           Object.assign(run,{status:error.code === 'interactive' ? 'excluded' : 'error',attempts:error.attempts || 1,
             errorCode:messages[error.code] ? error.code : error.name === 'TimeoutError' ? 'timeout' : 'network',
+            ...(Number.isInteger(error.httpStatus) && error.httpStatus>=100 && error.httpStatus<=599 ? {httpStatus:error.httpStatus} : {}),
             failureLocation:String(error.stack || '').match(/(?:adapters|start-http|net4market|empulia|supplier-readonly|sintel)\.mjs:(\d+):\d+/)?.[1] || '',
             excludedAt:error.code === 'interactive' ? oldRun?.excludedAt || new Date().toISOString() : '',
             message:messages[error.code] || 'Controllo non riuscito dopo i tentativi automatici. Nuovo controllo al prossimo orario.'});
@@ -246,7 +248,7 @@ export async function main() {
   if(process.env.MONITOR_DEBUG==='1' && process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY) {
     const keys=new Set(activePlans.map(p=>p.key));
     const report=payload.runs.filter(r=>keys.has(r.portalKey)).map(r=>({portalKey:r.portalKey,status:r.status,
-      count:r.count,errorCode:r.errorCode,failureLocation:r.failureLocation,diagnostics:r.diagnostics,discovery:r.discovery}));
+      count:r.count,errorCode:r.errorCode,httpStatus:r.httpStatus,failureLocation:r.failureLocation,diagnostics:r.diagnostics,discovery:r.discovery}));
     await fs.writeFile('.monitor-diagnostics.enc.json',JSON.stringify(encryptDiagnostics(report,process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY)),{mode:0o600});
   }
   console.log(`Monitor salvato. Portali con errori o copertura parziale: ${failures}.`);
