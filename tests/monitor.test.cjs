@@ -18,6 +18,23 @@ test('diagnostic artifact requires the recipient private key and never contains 
   const weak=generateKeyPairSync('rsa',{modulusLength:2048});
   assert.throws(()=>encryptDiagnostics(report,weak.publicKey.export({format:'der',type:'spki'}).toString('base64')));
 });
+test('FareAppalti session stays on the verified origins and rejected sign-in cannot install a token',async()=>{
+  const {authenticateFare}=await import('../scripts/monitor/adapters.mjs');
+  const calls=[],installed=[];
+  const page={url:()=> 'https://app.fareappalti.it/login',evaluate:async(fn,token)=>installed.push(token),
+    locator:()=>({count:async()=>0,first:()=>({isVisible:async()=>false})})};
+  const credentials={username:'test@example.invalid',password:'test-password'};
+  const context={request:{post:async(url,options)=>{calls.push({url,options});return {status:()=>401};}}};
+  const authUrl='https://api2.fareappalti.it/auth/signin';
+  await assert.rejects(authenticateFare({page,context,credentials,authUrl:'https://other.invalid/signin'}),e=>e.code==='configuration');
+  assert.equal(calls.length,0);
+  await assert.rejects(authenticateFare({page,context,credentials,authUrl}),e=>e.code==='credentials');
+  assert.equal(installed.length,0);assert.equal(calls[0].options.maxRedirects,0);
+  assert.deepEqual(calls[0].options.data,{email:credentials.username,password:credentials.password});
+  context.request.post=async()=>({status:()=>200,json:async()=>({accessToken:'test-session-token-long-enough'})});
+  await authenticateFare({page,context,credentials,authUrl});
+  assert.deepEqual(installed,['test-session-token-long-enough']);
+});
 
 test('publication dates and first discovery use Italian civil time, not UTC',() => {
   assert.equal(M.day('2026-12-28T23:30:00Z'),'2026-12-29');

@@ -196,9 +196,27 @@ export function extractFareListing() {
   }
   return [...cards.values()];
 }
+export async function authenticateFare({page,context,credentials,authUrl}) {
+  // Endpoint and storage key verified in the portal's public production client.
+  if(authUrl!=='https://api2.fareappalti.it/auth/signin' || new URL(page.url()).origin!=='https://app.fareappalti.it')
+    throw new PortalError('configuration','Origine di autenticazione FareAppalti non verificata');
+  await checkInteractive(page);
+  const response=await context.request.post(authUrl,{data:{email:credentials.username,password:credentials.password},maxRedirects:0,timeout:20000});
+  const status=response.status();
+  if(status===401)throw new PortalError('credentials','Credenziali rifiutate dal portale');
+  if(status===403 || status>=300 && status<400)throw new PortalError('layout','Autenticazione non consentita dal portale: verificare accesso');
+  if(status!==200)throw new PortalError('network','Servizio di autenticazione non disponibile');
+  const session=await response.json().catch(()=>null);
+  if(typeof session?.accessToken!=='string' || session.accessToken.length<20)
+    throw new PortalError('layout','Risposta di autenticazione non riconosciuta');
+  await page.evaluate(token=>localStorage.setItem('accessToken',token),session.accessToken);
+}
 export async function collectFare({page, context, portal, credentials,previous=[],following=new Set()}) {
   if(!credentials.username || !credentials.password) throw new PortalError('credentials','Credenziali FareAppalti mancanti nella sezione Portali');
   await goto(page,portal.loginUrl,portal);
+  if(portal.authUrl) {
+    await authenticateFare({page,context,credentials,authUrl:portal.authUrl});
+  } else {
   await page.locator('input[type="password"]').first().waitFor({state:'visible',timeout:15000}).catch(() => null);
   let submitted = false;
   for(const surface of [page,...page.frames().filter(frame => frame !== page.mainFrame())]) {
@@ -223,6 +241,7 @@ export async function collectFare({page, context, portal, credentials,previous=[
   if(await page.locator('input[type="password"]').first().isVisible().catch(() => false)) {
     const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,30}(?:errat|non corrett|non valid)|invalid credentials|utente[^\n]{0,30}(?:inesistente|non trovato)/i.test(await page.locator('body').innerText());
     throw new PortalError(invalid ? 'credentials' : 'layout',invalid ? 'Credenziali rifiutate dal portale' : 'Accesso non confermato: modulo da verificare');
+  }
   }
   await goto(page,portal.searchUrl,portal);
   const items = [];

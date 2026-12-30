@@ -35,7 +35,8 @@
       ],
       "maxPages": 20,
       "usernameSecret": "FAREAPPALTI_USERNAME",
-      "passwordSecret": "FAREAPPALTI_PASSWORD"
+      "passwordSecret": "FAREAPPALTI_PASSWORD",
+      "authUrl": "https://api2.fareappalti.it/auth/signin"
     },
     {
       "key": "cnr",
