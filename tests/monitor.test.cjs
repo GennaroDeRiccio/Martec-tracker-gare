@@ -38,11 +38,12 @@ test('FareAppalti session stays on the verified origins and rejected sign-in can
 test('supplier navigation retains normal CSRF in memory while persisted links remove it',async()=>{
   const {readSupplierArea}=await import('../scripts/monitor/supplier-readonly.mjs');
   let evaluated=0;const visited=[];
+  const anchor={count:async()=>1,isVisible:async()=>false,evaluate:async fn=>fn({click:()=>visited.push('https://portal.example.invalid/procedures?csrf=private-session-token&id=42')})};
   const page={url:()=> 'https://portal.example.invalid/home',evaluate:async()=>++evaluated===1 ?
     {headers:[],lists:[{label:'Procedure',url:'https://portal.example.invalid/procedures?csrf=private-session-token&id=42'},
       {label:'Procedure',url:'https://outside.invalid/procedures?csrf=private-session-token'}]} : [],
-    goto:async url=>visited.push(url),waitForLoadState:async()=>{},
-    locator:()=>({count:async()=>0,first:()=>({isVisible:async()=>false}),allTextContents:async()=>[]})};
+    goto:async()=>{throw new Error('Navigation must use the original anchor handler');},waitForLoadState:async()=>{},
+    locator:selector=>selector==='a[href]' ? {filter:()=>({first:()=>anchor})} : {count:async()=>0,first:()=>({isVisible:async()=>false}),allTextContents:async()=>[]}};
   const previous=process.env.MONITOR_DEBUG;delete process.env.MONITOR_DEBUG;
   try {
     const result=await readSupplierArea({page,portal:{key:'test',name:'Test',url:'https://portal.example.invalid/',allowedHosts:['portal.example.invalid']}});

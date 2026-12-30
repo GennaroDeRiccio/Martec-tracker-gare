@@ -38,7 +38,9 @@ export async function readSupplierArea({page,portal}) {
     const view={name,headers:await page.locator('th,[role="columnheader"]').allTextContents()};
     if(process.env.MONITOR_DEBUG==='1') {
       const {redactPortalScreen}=await import('../monitor-gare-scanner.mjs');
-      view.screenText=redactPortalScreen(await page.locator('body').innerText(),portal.credentials);
+      const body=await page.locator('body').innerText();
+      view.screenText=redactPortalScreen(body,portal.credentials);
+      view.screenEnd=redactPortalScreen(body.slice(-1800),portal.credentials);
     }
     discovery.views.push(view);
   };
@@ -58,7 +60,20 @@ export async function readSupplierArea({page,portal}) {
   }
   for(const source of navigationLists.slice(0,4)) {
     if(Date.now()>=(portal.deadline || Infinity)-5000)break;
-    try{await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:15000});await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>null);await checkInteractive(page);await recordView(source.label);}
+    try{
+      const name=new RegExp('^\\s*'+source.label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i');
+      const anchor=page.locator('a[href]').filter({hasText:name}).first();
+      if(!await anchor.count())continue;
+      if(await anchor.isVisible())await anchor.click({timeout:5000});
+      else await anchor.evaluate(el=>el.click());
+      await page.waitForLoadState('networkidle',{timeout:5000}).catch(()=>null);await checkInteractive(page);await recordView(source.label);
+      if(portal.key==='sintel' && /^procedure$/i.test(source.label)) {
+        const search=page.getByRole('button',{name:/^Cerca$|^Avvia ricerca$/i}).first();
+        if(await search.isVisible().catch(()=>false)) {
+          await search.click({timeout:5000});await page.waitForLoadState('networkidle',{timeout:5000}).catch(()=>null);await checkInteractive(page);await recordView('Ricerca procedure');
+        }
+      }
+    }
     catch(error){if(error.code==='interactive')throw error;}
   }
   const tenders=rows.map(raw=>({...raw,portalKey:portal.key,portale:portal.name,sourceUrl:cleanLink(raw.sourceUrl,portal) || portal.url,

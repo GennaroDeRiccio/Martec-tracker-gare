@@ -248,7 +248,9 @@ export async function main() {
   if(process.env.MONITOR_DEBUG==='1' && process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY) {
     const keys=new Set(activePlans.map(p=>p.key));
     const report=payload.runs.filter(r=>keys.has(r.portalKey)).map(r=>({portalKey:r.portalKey,status:r.status,
-      count:r.count,errorCode:r.errorCode,httpStatus:r.httpStatus,failureLocation:r.failureLocation,diagnostics:r.diagnostics,discovery:r.discovery}));
+      count:r.count,errorCode:r.errorCode,httpStatus:r.httpStatus,failureLocation:r.failureLocation,diagnostics:r.diagnostics,discovery:r.discovery,
+      sample:payload.tenders.filter(t=>M.sources(t).some(s=>s.portalKey===r.portalKey)).slice(0,8).map(t=>({reference:t.num_rdo,sourceUrl:t.sourceUrl,
+        interestDeadline:t.interestDeadline,deadline:t.scadenza,documents:(t.documents || []).map(d=>({name:d.name,available:!!d.url,archived:!!d.storagePath}))}))}));
     await fs.writeFile('.monitor-diagnostics.enc.json',JSON.stringify(encryptDiagnostics(report,process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY)),{mode:0o600});
   }
   console.log(`Monitor salvato. Portali con errori o copertura parziale: ${failures}.`);
