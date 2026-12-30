@@ -47,8 +47,13 @@ jobs:
         run: npm ci
 
       - name: Install scanner browser
+        timeout-minutes: 8
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
+          if ! node --input-type=module -e 'import {chromium} from "playwright"; const browser=await chromium.launch(); await browser.close();'; then
+            npx playwright install-deps chromium
+            node --input-type=module -e 'import {chromium} from "playwright"; const browser=await chromium.launch(); await browser.close();'
+          fi
 
       - name: Run monitor scanner
         env:
