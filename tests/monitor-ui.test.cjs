@@ -240,10 +240,10 @@ test('AQP procedure tables preserve their real reference and link',async()=>{
 });
 test('AQP detail reads CIG, value and distinct closing/message deadlines without following interest actions',async()=>{
   const {extractAqpDetail}=await import('../scripts/monitor/aqp.mjs');
-  const window=domino.createWindow('<table><tr><th>Codice CIG</th><td>Codice CIG</td><td>BE1BBDDF4D</td></tr></table><button>Esprimi Interesse</button>');
-  Object.defineProperty(window.document.body,'innerText',{value:'Oggetto\nServizio di laboratorio\nDescrizione\nDescrizione integrale del servizio\nValore\n2.470.998\nInformazioni Temporali\nInvio/Risposta messaggi entro - Data\n10/01/2027 23:59\nChiusura - Data\n20/01/2027 12:00\nEsprimi Interesse'});
+  const window=domino.createWindow('<table><tr><th>Codice CIG</th><td>Codice CIG</td><td>B123456789</td></tr></table><button>Esprimi Interesse</button>');
+  Object.defineProperty(window.document.body,'innerText',{value:'Oggetto\nServizio di laboratorio\nDescrizione\nDescrizione integrale del servizio\nValore\n1.234.567\nInformazioni Temporali\nInvio/Risposta messaggi entro - Data\n10/01/2027 23:59\nChiusura - Data\n20/01/2027 12:00\nEsprimi Interesse'});
   const row=vm.runInContext('('+extractAqpDetail.toString()+')()',vm.createContext(window));
-  assert.equal(row.cig,'BE1BBDDF4D');assert.equal(row.importoRaw,'2.470.998');assert.equal(row.deadlineRaw,'20/01/2027 12:00');
+  assert.equal(row.cig,'B123456789');assert.equal(row.importoRaw,'1.234.567');assert.equal(row.deadlineRaw,'20/01/2027 12:00');
   assert.equal(row.messageDeadlineRaw,'10/01/2027 23:59');assert.equal(row.descrizione,'Descrizione integrale del servizio');
   assert.equal(row.documents.length,0);
 });

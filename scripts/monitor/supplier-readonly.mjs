@@ -64,6 +64,7 @@ export async function readSupplierArea({page,portal}) {
     }catch(error){if(error.code==='interactive')throw error;}
   }
   for(const source of navigationLists.slice(0,4)) {
+    if(portal.key==='sintel' && /comunicazioni/i.test(source.label))continue;
     if(Date.now()>=(portal.deadline || Infinity)-5000)break;
     try{
       const name=new RegExp(source.label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
@@ -84,7 +85,8 @@ export async function readSupplierArea({page,portal}) {
       if(portal.key==='sintel' && /^procedure$/i.test(source.label)) {
         const search=page.getByRole('button',{name:/^Trova$|^Cerca$|^Ricerca$|^Avvia ricerca$/i}).or(page.getByRole('link',{name:/^Cerca$|^Ricerca$/i})).filter({visible:true}).first();
         if(await search.isVisible().catch(()=>false)) {
-          await search.click({timeout:5000});await page.waitForLoadState('networkidle',{timeout:5000}).catch(()=>null);await checkInteractive(page);await recordView('Ricerca procedure');
+          await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:15000}).catch(()=>null),search.click({timeout:5000})]);
+          await page.waitForLoadState('networkidle',{timeout:5000}).catch(()=>null);await checkInteractive(page);await recordView('Ricerca procedure');
         }
       }
     }

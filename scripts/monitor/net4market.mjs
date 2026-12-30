@@ -77,7 +77,7 @@ export async function collectNet4market({page,portal,credentials,previous=[]}) {
   const publicRows=(await page.evaluate(extractNet4marketListing)).map(row=>({...row,sourceUrl:portal.searchUrl,detailsPending:true}));
   await readPublicDetails(page,portal,publicRows);
   if(Date.now()>=(portal.deadline || Infinity)-40000)return net4Result(publicRows,portal,previous);
-  const procurement=page.getByText('E-procurement',{exact:true}).first();
+  const procurement=page.getByText('E-procurement',{exact:true}).filter({visible:true}).first();
   const email=page.locator('input[placeholder*="mail" i],input[type="email"]').first();
   if(!await email.isVisible().catch(()=>false))throw new PortalError('layout','Campo email del portale non riconosciuto');
   await email.fill(credentials.username);await password.fill(credentials.password);
@@ -89,8 +89,8 @@ export async function collectNet4market({page,portal,credentials,previous=[]}) {
     const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|autenticazione fallita|accesso negato|utente[^\n]{0,40}non (?:abilitato|valido|trovato)|email[^\n]{0,40}non valid/i.test(await page.locator('body').innerText());
     throw new PortalError(invalid ? 'credentials' : 'layout','Accesso Net4market non confermato');
   }
-  if(await procurement.isVisible().catch(()=>false))await procurement.click();
-  const bandi=page.getByText(/^(?:BANDI DI GARA|Bandi e avvisi|GARE)$/i).first();
+  if(await procurement.isVisible().catch(()=>false)) {await procurement.hover({timeout:3000}).catch(()=>null);await procurement.click({timeout:3000}).catch(()=>procurement.evaluate(el=>el.click()));}
+  const bandi=page.getByText(/^(?:BANDI DI GARA|Bandi e avvisi|GARE)$/i).filter({visible:true}).first();
   if(await bandi.isVisible().catch(()=>false))await bandi.click();
   await page.waitForFunction(()=>/Elenco bandi e avvisi/.test(document.body.innerText) || document.querySelector('.x-grid3-row'),null,{timeout:8000}).catch(()=>null);
   const rows=[...publicRows,...await page.evaluate(extractNet4marketListing)];

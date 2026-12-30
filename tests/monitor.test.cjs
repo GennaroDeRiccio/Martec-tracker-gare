@@ -52,6 +52,14 @@ test('supplier navigation retains normal CSRF in memory while persisted links re
     assert.equal(JSON.stringify(result).includes('private-session-token'),false);
   }finally{if(previous===undefined)delete process.env.MONITOR_DEBUG;else process.env.MONITOR_DEBUG=previous;}
 });
+test('scanner archive selection follows merged source provenance when a CIG changes the canonical record',async()=>{
+  const {followedTenderIds}=await import('../scripts/monitor-gare-scanner.mjs');
+  const row={id:'canonical',portalKey:'fareappalti',num_rdo:'FA42',cig:'B123456789',sourceUrl:'https://fare.example.invalid/42',titolo:'Sensori',
+    sources:[{portalKey:'fareappalti',url:'https://fare.example.invalid/42'},{portalKey:'asi',url:'https://asi.example.invalid/gara/42'}]};
+  const preference={id:'old-asi',portalKey:'asi',num_rdo:'SR42',sourceUrl:'https://asi.example.invalid/gara/42',titolo:'Sensori',following:true};
+  assert.equal(followedTenderIds([row],[preference]).has('canonical'),true);
+  assert.equal(followedTenderIds([row],[{...preference,following:false}]).has('canonical'),false);
+});
 
 test('publication dates and first discovery use Italian civil time, not UTC',() => {
   assert.equal(M.day('2026-12-28T23:30:00Z'),'2026-12-29');

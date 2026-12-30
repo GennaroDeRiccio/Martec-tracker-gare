@@ -64,6 +64,9 @@ export function portalCompanyCode(record) {
   const found=String(record.note || '').match(/(?:codice\s*(?:di\s*)?(?:accesso|ditta|azienda)?|id[\s_.-]*azienda)[\s:=.-]+([A-Z0-9][A-Z0-9_.-]*)/i)?.[1] || '';
   return /^(?:accesso|ditta|azienda|di|utente|password|id)$/i.test(found) ? '' : found;
 }
+export function followedTenderIds(tenders,preferences) {
+  return new Set(M.overlay(tenders,preferences).filter(t=>M.following(t)).map(t=>t.id));
+}
 export function portalPlans(saved, config, runs = []) {
   return M.registry(saved,config.portals || [],runs).map(summary => {
     const options = (config.portals || []).find(p => M.portalKey(p) === summary.key) || {};
@@ -123,12 +126,12 @@ export async function main() {
   if(requested.length && !activePlans.length) throw new Error('Nessun portale richiesto configurato.');
   const pageLimit=Number(process.env.MONITOR_MAX_PAGES || 0);
   if(Number.isInteger(pageLimit) && pageLimit > 0) for(const p of activePlans) p.maxPages=Math.min(p.maxPages || 25,pageLimit);
-  const preferences = (app.monitorGare || []).filter(t => M.following(t));
-  const following = new Set(preferences.map(t => t.id));
-  for(const item of payload.tenders) if(preferences.some(p => M.identity(p) === M.identity(item))) following.add(item.id);
+  const preferences = app.monitorGare || [];
+  const following = followedTenderIds(payload.tenders,preferences);
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({headless:true});
   let bytes = 0, storageReady = true, failures = 0;
+  const debugScreenshots={};
   try { bytes = await storageUsage(api,config); } catch { storageReady=false; }
   let version=snapshot.updated_at;
   const checkpoint=async()=>{
@@ -212,6 +215,7 @@ export async function main() {
           },{attempts:Math.min(3,Math.max(1,config.maxAttempts || 3))});
           if(process.env.MONITOR_DEBUG==='1' && result.partial)result.discovery={...result.discovery,diagnostics:await portalDiagnostics(context,portal.credentials)};
           payload.tenders = M.mergeTenders(payload.tenders,result.tenders);
+          for(const id of followedTenderIds(payload.tenders,preferences))following.add(id);
           const selected = payload.tenders.filter(t => following.has(t.id) && M.sources(t).some(s => s.portalKey === portal.key));
           const archive = storageReady ? await archiveDocuments({api,config,portal,context,tenders:selected,usedBytes:bytes,deadline}) :
             {usedBytes:bytes,warnings:selected.some(t => t.documents?.length) ? ['Archivio documenti non disponibile: verificare configurazione.'] : []};
@@ -236,7 +240,15 @@ export async function main() {
             excludedAt:error.code === 'interactive' ? oldRun?.excludedAt || new Date().toISOString() : '',
             message:messages[error.code] || 'Controllo non riuscito dopo i tentativi automatici. Nuovo controllo al prossimo orario.'});
           failures++;
-        } finally { if(context) await context.close(); }
+        } finally {
+          if(context && process.env.MONITOR_DEBUG==='1' && process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY && ['acquedottopugliese','agenziaspazialeitaliana','sintel'].includes(portal.key)) {
+            try {
+              const target=context.pages().filter(p=>!p.isClosed()).at(-1);
+              if(target)debugScreenshots[portal.key]=(await target.screenshot({fullPage:false,mask:[target.locator('input,textarea')],maskColor:'#000000',timeout:3000})).toString('base64');
+            }catch{}
+          }
+          if(context) await context.close();
+        }
       }
       run.finishedAt = new Date().toISOString();
       payload.runs = [run,...payload.runs.filter(r => r.portalKey !== portal.key)];
@@ -249,6 +261,7 @@ export async function main() {
     const keys=new Set(activePlans.map(p=>p.key));
     const report=payload.runs.filter(r=>keys.has(r.portalKey)).map(r=>({portalKey:r.portalKey,status:r.status,
       count:r.count,errorCode:r.errorCode,httpStatus:r.httpStatus,failureLocation:r.failureLocation,diagnostics:r.diagnostics,discovery:r.discovery,
+      screenshot:debugScreenshots[r.portalKey],
       sample:payload.tenders.filter(t=>M.sources(t).some(s=>s.portalKey===r.portalKey)).slice(0,8).map(t=>({reference:t.num_rdo,sourceUrl:t.sourceUrl,
         interestDeadline:t.interestDeadline,deadline:t.scadenza,documents:(t.documents || []).map(d=>({name:d.name,available:!!d.url,archived:!!d.storagePath}))}))}));
     await fs.writeFile('.monitor-diagnostics.enc.json',JSON.stringify(encryptDiagnostics(report,process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY)),{mode:0o600});
