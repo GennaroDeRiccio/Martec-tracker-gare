@@ -22,8 +22,13 @@ export async function collectSupplierPortal({page,portal,credentials}) {
 }
 export async function readSupplierArea({page,portal}) {
   const discovery=await page.evaluate(()=>({headers:Array.from(document.querySelectorAll('th')).map(el=>(el.textContent || '').replace(/\s+/g,' ').trim()).slice(0,40),
-    lists:Array.from(document.querySelectorAll('a[href]')).filter(a=>/gare|bandi|inviti|richieste di offerta|comunicazioni|tenders|rfq|^\s*rd[io]\s*$|avvisi in area pubblica/i.test(a.textContent)
+    lists:Array.from(document.querySelectorAll('a[href]')).filter(a=>/gare|bandi|inviti|richieste di offerta|comunicazioni|procedure|tenders|rfq|^\s*rd[io]\s*$|avvisi in area pubblica/i.test(a.textContent)
       && !/save|delete|submit|partecipa|presenta|iscrivi|logout|exit|invia|nuovo/i.test(a.href)).map(a=>({label:(a.textContent || '').replace(/\s+/g,' ').trim().slice(0,80),url:a.href})).slice(0,20)}));
+  // Keep the portal's normal CSRF-bearing navigation in memory only. Persisted
+  // source links are cleaned; using them for this session would discard CSRF.
+  const navigationLists=discovery.lists.filter(link=>{
+    try {const url=new URL(link.url);return url.protocol==='https:' && portal.allowedHosts.includes(url.hostname) && !url.username && !url.password;}catch{return false;}
+  });
   discovery.lists=discovery.lists.map(link=>({...link,url:cleanLink(link.url,portal)})).filter(link=>link.url);
   const parser=portal.key==='acquedottopugliese' ? (await import('./aqp.mjs')).extractAqpListings : extractEmpuliaTables;
   const rows=[];let pages=0;
@@ -51,9 +56,9 @@ export async function readSupplierArea({page,portal}) {
       }
     }catch(error){if(error.code==='interactive')throw error;}
   }
-  for(const source of discovery.lists.slice(0,4)) {
+  for(const source of navigationLists.slice(0,4)) {
     if(Date.now()>=(portal.deadline || Infinity)-5000)break;
-    try{await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:15000});await checkInteractive(page);rows.push(...await page.evaluate(parser));pages++;}
+    try{await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:15000});await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>null);await checkInteractive(page);await recordView(source.label);}
     catch(error){if(error.code==='interactive')throw error;}
   }
   const tenders=rows.map(raw=>({...raw,portalKey:portal.key,portale:portal.name,sourceUrl:cleanLink(raw.sourceUrl,portal) || portal.url,

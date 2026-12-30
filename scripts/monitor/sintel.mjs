@@ -22,5 +22,11 @@ export async function collectSintel({page,portal,credentials}) {
     const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|utente[^\n]{0,40}non (?:valido|trovato)|accesso negato/i.test(await page.locator('body').innerText());
     throw new PortalError(invalid ? 'credentials' : 'layout','Accesso SINTEL non confermato');
   }
-  return readSupplierArea({page,portal});
+  const expired=/modulo di iscrizione è scaduto/i.test(await page.locator('body').innerText());
+  const result=await readSupplierArea({page,portal});
+  if(expired) {
+    result.discovery.accountNotice='registration_expired';
+    result.message='SINTEL segnala il modulo di iscrizione scaduto: aggiornamento manuale richiesto. '+result.message;
+  }
+  return result;
 }

@@ -35,6 +35,22 @@ test('FareAppalti session stays on the verified origins and rejected sign-in can
   await authenticateFare({page,context,credentials,authUrl});
   assert.deepEqual(installed,['test-session-token-long-enough']);
 });
+test('supplier navigation retains normal CSRF in memory while persisted links remove it',async()=>{
+  const {readSupplierArea}=await import('../scripts/monitor/supplier-readonly.mjs');
+  let evaluated=0;const visited=[];
+  const page={url:()=> 'https://portal.example.invalid/home',evaluate:async()=>++evaluated===1 ?
+    {headers:[],lists:[{label:'Procedure',url:'https://portal.example.invalid/procedures?csrf=private-session-token&id=42'},
+      {label:'Procedure',url:'https://outside.invalid/procedures?csrf=private-session-token'}]} : [],
+    goto:async url=>visited.push(url),waitForLoadState:async()=>{},
+    locator:()=>({count:async()=>0,first:()=>({isVisible:async()=>false}),allTextContents:async()=>[]})};
+  const previous=process.env.MONITOR_DEBUG;delete process.env.MONITOR_DEBUG;
+  try {
+    const result=await readSupplierArea({page,portal:{key:'test',name:'Test',url:'https://portal.example.invalid/',allowedHosts:['portal.example.invalid']}});
+    assert.deepEqual(visited,['https://portal.example.invalid/procedures?csrf=private-session-token&id=42']);
+    assert.equal(result.discovery.lists[0].url,'https://portal.example.invalid/procedures?id=42');
+    assert.equal(JSON.stringify(result).includes('private-session-token'),false);
+  }finally{if(previous===undefined)delete process.env.MONITOR_DEBUG;else process.env.MONITOR_DEBUG=previous;}
+});
 
 test('publication dates and first discovery use Italian civil time, not UTC',() => {
   assert.equal(M.day('2026-12-28T23:30:00Z'),'2026-12-29');

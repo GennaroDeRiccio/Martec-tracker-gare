@@ -44,6 +44,11 @@ test('monitor dashboard, navigation, filters, documents, follow, import and erro
     run("importMonitorGara('preview-1');importMonitorGara('preview-1')");
     assert.equal(run('state.gare.length'),1);assert.equal(run("findMonitorItem('preview-1').status"),'IMPORTATA');
     run("toggleMonitorFollow('preview-1')");assert.equal(run("MartecMonitor.following(findMonitorItem('preview-1'))"),false);
+    run("monitorCloud.payload.tenders.push(...['rfq_1','rfq_2'].map((ref,i)=>({id:'aqp-'+i,portalKey:'acquedottopugliese',portale:'ACQUEDOTTO PUGLIESE',num_rdo:ref,titolo:'Fornitura test',ente:'AQP',sourceUrl:'https://appalti.aqp.it/web/login.html',interestDeadline:MartecMonitor.day()})));importMonitorGara('aqp-0');importMonitorGara('aqp-1');importMonitorGara('aqp-0')");
+    assert.equal(run('state.gare.length'),3);
+    assert.match(run("state.gare.find(g=>g.num_rdo==='RFQ_1').note"),/INTERESSE DA ESPRIMERE ENTRO/);
+    assert.equal(run("state.gare.find(g=>g.num_rdo==='RFQ_1').scadenza"),'');
+    assert.equal(run("collectMonitorNotifications().some(n=>n.monitor_id==='aqp-0' && n.kind==='Termine per esprimere interesse')"),true);
     run("authState.profile.role='unauthorized';toggleMonitorFollow('preview-1')");
     assert.equal(run("findMonitorItem('preview-1').following"),false);
     run("monitorNav.item='';monitorNav.portal='fareappalti';drawMonitor()");assert.match(root.textContent,/Tentativi effettuati: 3/);

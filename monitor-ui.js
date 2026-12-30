@@ -101,13 +101,16 @@ function collectMonitorNotifications() {
   }
   for(const item of getMonitorRows()) {
     const add=(type,kind,detail,date) => list.push({id:'monitor:'+item.id+':'+type+':'+date,source:'monitor',monitor_id:item.id,
-      kind,icon:type === 'deadline' ? 'schedule' : 'radar',title:item.titolo || item.descrizione,text:detail,date:date.slice(0,10),sortKey:'1:'+date,group:'Monitor Gare'});
+      kind,icon:type.includes('deadline') ? 'schedule' : 'radar',title:item.titolo || item.descrizione,text:detail,date:date.slice(0,10),sortKey:'1:'+date,group:'Monitor Gare'});
     const first = MartecMonitor.day(item.firstFoundAt || item.foundAt);
     if(first === today && MartecMonitor.relevant(item)) add('new','Nuova opportunità',item.portale || 'Portale',first);
     if(item.revisions?.length && MartecMonitor.day(item.updatedAt) === today) add('update','Gara aggiornata','Nuove informazioni o documenti disponibili.',item.updatedAt);
     const left = MartecMonitor.daysLeft(item.scadenza);
     if((MartecMonitor.following(item)) && left !== null && left >= 0 && left <= 3) add('deadline',left === 0 ? 'Scadenza oggi' : 'Scadenza imminente',
       (item.ente || item.portale || '')+' · '+fmtD(item.scadenza),item.scadenza);
+    const interestLeft=MartecMonitor.daysLeft(item.interestDeadline);
+    if(MartecMonitor.following(item) && interestLeft!==null && interestLeft>=0 && interestLeft<=3)
+      add('interest-deadline','Termine per esprimere interesse',(item.ente || item.portale || '')+' · '+fmtD(item.interestDeadline),item.interestDeadline);
     if((MartecMonitor.following(item)) && /invito|comunicazione/i.test(item.tipologia || '') && first === today) add('invite','Invito o comunicazione',item.portale || '',first);
   }
   return list;
@@ -213,10 +216,17 @@ function openMonitorSource(id) {
   if(url) window.open(url,'_blank','noopener,noreferrer');
 }
 function monitorAlreadyInGare(item) {
-  return (state.gare || []).find(g => (item.cig && g.cig === item.cig) ||
+  const validCig=value=>/^[A-Z0-9]{10}$/i.test(value || '') && !/^0+$/.test(value) ? value.toUpperCase() : '';
+  return (state.gare || []).find(g => {
+    const itemCig=validCig(item.cig),savedCig=validCig(g.cig);
+    if(itemCig && itemCig===savedCig)return true;
+    if(itemCig && savedCig && itemCig!==savedCig)return false;
+    if(MartecMonitor.portalKey(g)===MartecMonitor.portalKey(item) && g.num_rdo && item.num_rdo && MartecMonitor.text(g.num_rdo)!==MartecMonitor.text(item.num_rdo))return false;
+    return (
     ((item.num_rdo || item.cig) && (g.num_rdo === item.num_rdo || g.num_rdo === item.cig) && MartecMonitor.portalKey(g) === MartecMonitor.portalKey(item)) ||
     (item.sourceUrl && String(g.note || '').toLowerCase().includes(item.sourceUrl.toLowerCase())) ||
     (item.titolo && item.ente && MartecMonitor.text(g.descrizione) === MartecMonitor.text(item.titolo) && MartecMonitor.text(g.ente) === MartecMonitor.text(item.ente)));
+  });
 }
 function importMonitorGara(id) {
   if(!requireRole('editor')) return;
@@ -225,7 +235,7 @@ function importMonitorGara(id) {
   if(!gara) {
     gara={id:uid('g'),stato:'DA LAVORARE',portale:up(item.portale || ''),num_rdo:up(item.num_rdo || item.cig || ''),cig:item.cig || '',tipologia:item.tipologia || '',
       descrizione:up(item.titolo || item.descrizione || ''),ente:up(item.ente || ''),base_asta:Number(item.base_asta) || 0,operatore:'',
-      data_creazione:MartecMonitor.day(),scadenza:item.scadenza || '',note:['IMPORTATA DA MONITOR GARE','LINK PROCEDURA: '+(item.sourceUrl || ''),item.note || ''].join('\n')};
+      data_creazione:MartecMonitor.day(),scadenza:item.scadenza || '',note:['IMPORTATA DA MONITOR GARE','LINK PROCEDURA: '+(item.sourceUrl || ''),item.interestDeadline ? 'INTERESSE DA ESPRIMERE ENTRO: '+fmtD(item.interestDeadline) : '',item.note || ''].filter(Boolean).join('\n')};
     state.gare.unshift(gara); save('gare');
   }
   Object.assign(monitorPreference(item),{status:'IMPORTATA',following:true,importedGaraId:gara.id});
