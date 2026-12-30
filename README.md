@@ -37,7 +37,7 @@ Il monitor comprende una panoramica dei portali e degli avvisi, una pagina per p
 
 I controlli sono configurati alle **09:00, 13:00 e 17:00 Europe/Rome**, tutti i giorni. La schedulazione può subire ritardi. Gli errori temporanei hanno fino a due tentativi aggiuntivi; credenziali errate e richieste interattive non vengono ritentate. I portali SPID/OTP/conferma interattiva sono esclusi dal monitor e restano nella sezione Portali.
 
-**Stato: monitor pubblicato e collegato, integrazione delle fonti ancora parziale.** Il database contiene 342 risultati verificati; CNR e FareAppalti raccolgono dati reali. Il workflow è attivo alle 9/13/17 Europe/Rome. START va in timeout dal server; gli altri accessi e gli allegati non ancora verificati restano segnalati come incompleti. I portali con identità digitale, OTP o CAPTCHA vengono gestiti manualmente. Vedi [stato e limiti del monitor](docs/monitor-gare.md).
+**Stato: monitor pubblicato e collegato, integrazione delle fonti ancora parziale.** Sono state verificate raccolte reali CNR, FareAppalti e sei procedure pubbliche ASI. Negli ultimi controlli FareAppalti si ferma al login: i dati precedenti rimangono disponibili. Il workflow è attivo alle 9/13/17 Europe/Rome. START e SINTEL vanno in timeout dal server; AQP raggiunge il cruscotto ma la lettura gare è ancora da completare. Aree riservate e allegati non ancora verificati restano segnalati come incompleti. I portali con identità digitale, OTP o CAPTCHA vengono gestiti manualmente. Vedi [stato e limiti del monitor](docs/monitor-gare.md).
 
 Per attivare:
 

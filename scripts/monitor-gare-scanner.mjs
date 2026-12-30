@@ -48,7 +48,7 @@ export async function portalDiagnostics(context,credentials={}) {
           frames.push(structure);
         }catch{frames.push({available:false});}
       }
-      return {pageCount:pages.length,frames};
+      return {pageCount:pages.length,frames,...(process.env.MONITOR_DEBUG==='1' ? {transport:context.monitorTransport || []} : {})};
     };
     return await Promise.race([inspect(),new Promise(resolve=>{timer=setTimeout(()=>resolve({available:false}),2000);})]);
   }catch{return {available:false};}finally{clearTimeout(timer);}
@@ -176,6 +176,20 @@ export async function main() {
             if(Date.now() >= deadline) throw new PortalError('budget','Tempo del controllo esaurito');
             context = await browser.newContext({locale:'it-IT',timezoneId:'Europe/Rome',acceptDownloads:false});
             context.setDefaultTimeout(12000);
+            if(process.env.MONITOR_DEBUG==='1') {
+              context.monitorTransport=[];
+              const record=(url,data)=>{
+                try {const parsed=new URL(url);
+                  if(!portal.allowedHosts.includes(parsed.hostname))return;
+                  context.monitorTransport.push({host:parsed.hostname,path:parsed.pathname,...data});
+                  context.monitorTransport=context.monitorTransport.slice(-35);
+                }catch{}
+              };
+              context.on('response',response=>{
+                if(['document','xhr','fetch'].includes(response.request().resourceType()))record(response.url(),{status:response.status(),method:response.request().method()});
+              });
+              context.on('requestfailed',request=>record(request.url(),{failure:request.failure()?.errorText?.match(/ERR_[A-Z_]+/)?.[0] || 'request_failed'}));
+            }
             let interactiveNavigation=false;
             await context.route('**/*',async route => {
               if(route.request().isNavigationRequest()) {

@@ -1,18 +1,19 @@
 # Monitor Gare — stato e funzionamento
 
-Aggiornato il 29 dicembre 2026. La funzione è pubblicata nel gestionale; l’integrazione completa di ogni area riservata non è ancora conclusa.
+Aggiornato il 30 dicembre 2026. La funzione è pubblicata nel gestionale; l’integrazione completa di ogni area riservata non è ancora conclusa.
 
 ## Stato verificato
 
-Il database contiene **342 risultati**, circa **106 kB** di payload monitor. L’ultima esecuzione completa ha restituito 176 risultati CNR e 167 FareAppalti; questi sono conteggi di raccolta, non somme di gare uniche pubblicate oggi. Le raccolte sono ancora parziali. La query aggregata di verifica non ha letto credenziali.
+La query aggregata del 29 dicembre ha verificato **342 risultati automatici**, prima dell’aggiunta di sei procedure ASI. La successiva verifica del gestionale ha mostrato **405 opportunità compreso lo storico precedente**. L’ultima esecuzione programmata verificata (29 dicembre, avviata alle 17:14 italiane) ha restituito 164 risultati CNR e sei ASI; FareAppalti si è fermato al login senza un rifiuto delle credenziali riconosciuto. Questi sono conteggi restituiti dagli adattatori, non somme di gare uniche pubblicate oggi. Le raccolte e le aree riservate rimangono parziali.
 
 | Fonti | Stato |
 | --- | --- |
 | CNR URP | Raccolta e salvataggio effettivi; recupero storico e schede ancora parziali |
-| FareAppalti | Login e raccolta effettivi nella banca dati corrente; paginazione e documenti parziali |
+| FareAppalti | Raccolte precedenti salvate; ultimi due controlli fermati al login, motivo da verificare senza presumere password errata |
 | START | Timeout dal server anche con normali richieste HTTP; nessun login completato |
-| ASI | Adattatori distinti pubblicati; verifica delle aree riservate in corso, non dichiarati operativi |
-| AQP, SINTEL | Flussi di accesso preparati sulle pagine reali; prove in corso |
+| ASI | Sei procedure pubbliche raccolte con titoli, scadenze e link diretti verificati nel gestionale; area riservata e allegati ancora parziali |
+| AQP | Accesso riuscito al cruscotto; lettura gare ancora zero e non verificata completamente |
+| SINTEL | Accesso tradizionale disponibile; dal runner timeout prima dell’inserimento credenziali |
 | Italo | Il portale configurato restituisce 503; ricognizione periodica, lettore gare ancora da completare |
 | MePA, Città della Scienza, IIT, C.U.C. | Gestione manuale per identità digitale/interazione richiesta |
 | ATAC, ENEA, UniSannio, Ferrara, Trieste, Salerno, Sapienza, Vanvitelli | Gestione manuale: verifica anti-bot visibile; diverse istanze indicano anche SSO obbligatorio |
@@ -59,6 +60,8 @@ Un controllo mancante viene segnalato dopo 90 minuti di tolleranza, considerando
 
 ## Verifiche
 
-`npm test`: 38 test per deduplicazione, revisioni, preferenze, date italiane, retry, esclusioni, credenziali non esposte, salvataggi concorrenti, quota e versionamento documenti; test DOM per navigazione, filtri, schede, follow e importazione; regressioni cloud sync esistenti.
+`npm test`: 39 test per deduplicazione, revisioni, preferenze, date italiane, retry, esclusioni, credenziali non esposte, salvataggi concorrenti, quota e versionamento documenti; test DOM per navigazione, filtri, schede, follow e importazione; regressioni cloud sync esistenti.
 
 Dashboard desktop e scheda gara responsive 402×874 verificate in Safari su una demo isolata. I dati della demo non sono stati salvati nel database. I test locali e la verifica visiva non sostituiscono le prove reali delle fonti, riportate separatamente.
+
+La diagnostica facoltativa può essere restituita come archivio cifrato AES-256-GCM con chiave protetta tramite RSA-OAEP-SHA256. La chiave privata temporanea rimane sul computer di verifica; al runner si fornisce soltanto la chiave pubblica. L’artefatto cifrato scade dopo un giorno. Valori degli input e credenziali non vengono letti nei diagnostici e il testo resta sanificato anche prima della cifratura. La funzione è disattivata nelle esecuzioni ordinarie.

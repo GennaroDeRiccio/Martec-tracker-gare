@@ -28,12 +28,27 @@ export async function readSupplierArea({page,portal}) {
   const parser=portal.key==='acquedottopugliese' ? (await import('./aqp.mjs')).extractAqpListings : extractEmpuliaTables;
   const rows=[];let pages=0;
   discovery.views=[];
+  const recordView=async name=>{
+    rows.push(...await page.evaluate(parser));pages++;
+    const view={name,headers:await page.locator('th,[role="columnheader"]').allTextContents()};
+    if(process.env.MONITOR_DEBUG==='1') {
+      const {redactPortalScreen}=await import('../monitor-gare-scanner.mjs');
+      view.screenText=redactPortalScreen(await page.locator('body').innerText(),portal.credentials);
+    }
+    discovery.views.push(view);
+  };
   for(const name of portal.readOnlyMenus || []) {
     if(Date.now()>=(portal.deadline || Infinity)-15000)break;
-    const link=page.getByText(name,{exact:true}).first();if(!await link.isVisible().catch(()=>false))continue;
+    const link=page.getByText(name,{exact:true}).filter({visible:true}).first();if(!await link.isVisible().catch(()=>false))continue;
     try{await link.click({timeout:5000});await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>null);await checkInteractive(page);
-      rows.push(...await page.evaluate(parser));pages++;
-      discovery.views.push({name,headers:await page.locator('th,[role="columnheader"]').allTextContents()});
+      await recordView(name);
+      if(portal.key==='acquedottopugliese' && name==='RdO') {
+        const all=page.getByText('RDO per tutti',{exact:true}).filter({visible:true}).first();
+        if(await all.isVisible().catch(()=>false)) {
+          await all.click({timeout:5000});await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>null);await checkInteractive(page);
+          await recordView('RDO per tutti');
+        }
+      }
     }catch(error){if(error.code==='interactive')throw error;}
   }
   for(const source of discovery.lists.slice(0,4)) {
