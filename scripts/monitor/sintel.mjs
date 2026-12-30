@@ -24,6 +24,7 @@ export async function collectSintel({page,portal,credentials}) {
   }
   const expired=/modulo di iscrizione è scaduto/i.test(await page.locator('body').innerText());
   const result=await readSupplierArea({page,portal});
+  if(result.discovery.searchWindow)result.message='Ricerca limitata alle procedure con data di inizio odierna; pubblicazione e inviti da verificare. '+result.message;
   if(expired) {
     result.discovery.accountNotice='registration_expired';
     result.message='SINTEL segnala il modulo di iscrizione scaduto: aggiornamento manuale richiesto. '+result.message;

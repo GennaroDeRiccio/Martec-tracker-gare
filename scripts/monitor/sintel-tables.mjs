@@ -17,3 +17,13 @@ export function extractSintelListings() {
   }
   return result;
 }
+
+export function sintelDateFields() {
+  const fields={};
+  Array.from(document.querySelectorAll('input[type="text"]')).forEach((el,index)=>{
+    const label=(el.closest('tr')?.textContent || '').replace(/\s+/g,' ').trim();
+    if(/^Data Inizio\s*-\s*Dal giorno\/ora/i.test(label))fields.from=index;
+    if(/^Data Inizio\s*-\s*Al giorno\/ora/i.test(label))fields.to=index;
+  });
+  return fields;
+}

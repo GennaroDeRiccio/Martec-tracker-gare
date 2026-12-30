@@ -254,6 +254,12 @@ test('SINTEL procedure tables require procedure columns and do not import genera
   assert.equal(rows.length,1);assert.equal(rows[0].num_rdo,'42');assert.equal(rows[0].deadlineRaw,'20/01/2027 12:00');
   assert.equal(rows[0].publishedRaw,'');assert.equal(rows[0].openingRaw,'30/12/2026');
 });
+test('SINTEL bounded search identifies date fields from their real row labels without reading input values',async()=>{
+  const {sintelDateFields}=await import('../scripts/monitor/sintel-tables.mjs');
+  const window=domino.createWindow('<table><tr><td>Nome</td><td><input type="text" value="private"></td></tr><tr><td>Data Inizio - Dal giorno/ora<br>(Formato: dd/MM/yyyy HH:mm:ss)</td><td><input type="text"></td></tr><tr><td>Data Inizio - Al giorno/ora</td><td><input type="text"></td></tr><tr><td>Data Fine - Dal giorno/ora</td><td><input type="text"></td></tr></table>');
+  const fields=vm.runInContext('('+sintelDateFields.toString()+')()',vm.createContext(window));
+  assert.equal(fields.from,1);assert.equal(fields.to,2);assert.equal(JSON.stringify(fields).includes('private'),false);
+});
 test('procedures sharing a portal landing page remain distinct by reference or CIG',()=>{
   const M=require('../monitor-core.js');
   const common={portalKey:'aqp',sourceUrl:'https://portal.example.invalid/',titolo:'Fornitura di sensori'};

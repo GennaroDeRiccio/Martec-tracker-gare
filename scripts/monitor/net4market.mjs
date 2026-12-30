@@ -89,6 +89,7 @@ export async function collectNet4market({page,portal,credentials,previous=[]}) {
     const invalid=/credenziali[^\n]{0,40}(?:errat|non valid)|password[^\n]{0,40}(?:errat|non corrett)|autenticazione fallita|accesso negato|utente[^\n]{0,40}non (?:abilitato|valido|trovato)|email[^\n]{0,40}non valid/i.test(await page.locator('body').innerText());
     throw new PortalError(invalid ? 'credentials' : 'layout','Accesso Net4market non confermato');
   }
+  await procurement.waitFor({state:'visible',timeout:12000}).catch(()=>null);
   if(await procurement.isVisible().catch(()=>false)) {await procurement.hover({timeout:3000}).catch(()=>null);await procurement.click({timeout:3000}).catch(()=>procurement.evaluate(el=>el.click()));}
   const bandi=page.getByText(/^(?:BANDI DI GARA|Bandi e avvisi|GARE)$/i).filter({visible:true}).first();
   if(await bandi.isVisible().catch(()=>false))await bandi.click();

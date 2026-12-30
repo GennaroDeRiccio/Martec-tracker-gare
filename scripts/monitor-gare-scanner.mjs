@@ -256,14 +256,20 @@ export async function main() {
       await checkpoint();
       console.log(`Controllo portale: ${portal.key}; ${run.status}; tentativi ${run.attempts}; risultati ${run.count}; codice ${run.errorCode || 'none'}; punto ${run.failureLocation || 'none'}`);
     }
-  } finally { await browser.close(); }
+  } finally {
+    if(process.env.MONITOR_DEBUG==='1' && process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY) {
+      try {const {captureMonitorPreview}=await import('./monitor/preview-check.mjs');Object.assign(debugScreenshots,await captureMonitorPreview(browser));}catch{}
+    }
+    await browser.close();
+  }
   if(process.env.MONITOR_DEBUG==='1' && process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY) {
     const keys=new Set(activePlans.map(p=>p.key));
     const report=payload.runs.filter(r=>keys.has(r.portalKey)).map(r=>({portalKey:r.portalKey,status:r.status,
       count:r.count,errorCode:r.errorCode,httpStatus:r.httpStatus,failureLocation:r.failureLocation,diagnostics:r.diagnostics,discovery:r.discovery,
       screenshot:debugScreenshots[r.portalKey],
-      sample:payload.tenders.filter(t=>M.sources(t).some(s=>s.portalKey===r.portalKey)).slice(0,8).map(t=>({reference:t.num_rdo,sourceUrl:t.sourceUrl,
+      sample:payload.tenders.filter(t=>M.sources(t).some(s=>s.portalKey===r.portalKey)).slice(0,8).map(t=>({reference:t.num_rdo,sourceUrl:t.sourceUrl,cig:t.cig,amount:t.base_asta,publishedAt:t.publishedAt,messageDeadline:t.messageDeadline,
         interestDeadline:t.interestDeadline,deadline:t.scadenza,documents:(t.documents || []).map(d=>({name:d.name,available:!!d.url,archived:!!d.storagePath}))}))}));
+    for(const key of ['previewdesktop','previewmobile'])if(debugScreenshots[key])report.push({portalKey:key,status:'preview',screenshot:debugScreenshots[key]});
     await fs.writeFile('.monitor-diagnostics.enc.json',JSON.stringify(encryptDiagnostics(report,process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY)),{mode:0o600});
   }
   console.log(`Monitor salvato. Portali con errori o copertura parziale: ${failures}.`);
