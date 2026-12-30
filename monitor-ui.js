@@ -187,7 +187,7 @@ function renderMonitorDetail() {
   const fact=(label,value) => '<div><dt>'+label+'</dt><dd>'+escHtml(value || 'Non indicato')+'</dd></div>';
   return monBreadcrumbs(true)+monCloudAlert()+'<article class="mon-detail"><div class="mon-actions">'+(MartecMonitor.relevant(item) ? monBadge('relevant','Pertinente a Martec') : '')+monBadge('pending',normalizeMonitorStatus(item) === 'IMPORTATA' ? 'Importata nella Lista Gare' : 'Opportunità')+'</div><h2 style="margin-top:14px">'+escHtml(item.titolo || item.descrizione)+'</h2>'
     +'<dl class="mon-facts">'+fact('Ente',item.ente)+fact('CIG',item.cig)+fact('Numero procedura / RdO',item.num_rdo)+fact('Tipologia',item.tipologia)
-    +fact('Importo',item.base_asta ? monitorEuro(item.base_asta) : '')+fact('Scadenza',fmtD(item.scadenza))+(item.interestDeadline ? fact('Interesse da esprimere entro',fmtD(item.interestDeadline)) : '')+fact('Pubblicazione',fmtD(item.publishedAt))
+    +fact('Importo',item.base_asta ? monitorEuro(item.base_asta) : '')+fact('Scadenza',fmtD(item.scadenza))+(item.interestDeadline ? fact('Interesse da esprimere entro',fmtD(item.interestDeadline)) : '')+(item.messageDeadline ? fact('Invio/risposta messaggi entro',fmtD(item.messageDeadline)) : '')+fact('Pubblicazione',fmtD(item.publishedAt))
     +fact('Prima rilevazione',monTime(item.firstFoundAt || item.foundAt))+fact('Ultima verifica della scheda',monTime(item.lastSeenAt))+'</dl>'
     +'<div class="mon-actions">'+monButton('follow',icon(MartecMonitor.following(item) ? 'bookmark_added' : 'bookmark_add')+' '+(MartecMonitor.following(item) ? 'Non seguire più' : 'Da seguire'),item.id)
     +(item.status === 'IMPORTATA' ? monButton('imported','Apri in Lista Gare',item.id,'btn btn-p btn-sm') : monButton('import','Importa in Lista Gare',item.id,'btn btn-p btn-sm'))+'</div>'
@@ -216,7 +216,7 @@ function openMonitorSource(id) {
   if(url) window.open(url,'_blank','noopener,noreferrer');
 }
 function monitorAlreadyInGare(item) {
-  const validCig=value=>/^[A-Z0-9]{10}$/i.test(value || '') && !/^0+$/.test(value) ? value.toUpperCase() : '';
+  const validCig=value=>{const code=String(value || '').replace(/\s/g,'').toUpperCase();return /^[A-Z0-9]{10}$/.test(code) && !/^0+$/.test(code) ? code : '';};
   return (state.gare || []).find(g => {
     const itemCig=validCig(item.cig),savedCig=validCig(g.cig);
     if(itemCig && itemCig===savedCig)return true;

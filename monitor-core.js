@@ -72,7 +72,7 @@
   }
   function unique(rows, key) { return [...new Map(rows.map(row => [key(row), row])).values()]; }
   function signature(item) {
-    return JSON.stringify([item.titolo, item.descrizione, item.scadenza, item.interestDeadline, item.base_asta, item.ente, item.cig,
+    return JSON.stringify([item.titolo, item.descrizione, item.scadenza, item.interestDeadline, item.messageDeadline, item.base_asta, item.ente, item.cig,
       (item.documents || []).map(d => [d.url, d.name]).sort()]);
   }
   function sameProcedureSource(previous,item) {

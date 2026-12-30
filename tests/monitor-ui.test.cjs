@@ -238,6 +238,22 @@ test('AQP procedure tables preserve their real reference and link',async()=>{
   assert.equal(rows.length,1);assert.equal(rows[0].num_rdo,'rdo_42');assert.equal(rows[0].sourceUrl,'https://appalti.aqp.it/esop/gara/42');assert.equal(rows[0].publishedRaw,'');
   assert.equal(rows[0].deadlineRaw,'15/02/2027 12:00');assert.equal(rows[0].interestDeadlineRaw,'20/01/2027 12:00');
 });
+test('AQP detail reads CIG, value and distinct closing/message deadlines without following interest actions',async()=>{
+  const {extractAqpDetail}=await import('../scripts/monitor/aqp.mjs');
+  const window=domino.createWindow('<table><tr><th>Codice CIG</th><td>Codice CIG</td><td>BE1BBDDF4D</td></tr></table><button>Esprimi Interesse</button>');
+  Object.defineProperty(window.document.body,'innerText',{value:'Oggetto\nServizio di laboratorio\nDescrizione\nDescrizione integrale del servizio\nValore\n2.470.998\nInformazioni Temporali\nInvio/Risposta messaggi entro - Data\n10/01/2027 23:59\nChiusura - Data\n20/01/2027 12:00\nEsprimi Interesse'});
+  const row=vm.runInContext('('+extractAqpDetail.toString()+')()',vm.createContext(window));
+  assert.equal(row.cig,'BE1BBDDF4D');assert.equal(row.importoRaw,'2.470.998');assert.equal(row.deadlineRaw,'20/01/2027 12:00');
+  assert.equal(row.messageDeadlineRaw,'10/01/2027 23:59');assert.equal(row.descrizione,'Descrizione integrale del servizio');
+  assert.equal(row.documents.length,0);
+});
+test('SINTEL procedure tables require procedure columns and do not import general communications',async()=>{
+  const {extractSintelListings}=await import('../scripts/monitor/sintel-tables.mjs');
+  const window=domino.createWindow('<table><tr><th>Id</th><th>Nome</th><th>CIG</th><th>Stato</th><th>Data inizio</th><th>Data fine</th></tr><tr><td>42</td><td><a href="/fwep/procedure?id=42">Fornitura test</a></td><td>B123456789</td><td>Pubblicata</td><td>30/12/2026</td><td>20/01/2027 12:00</td></tr></table><table><tr><th>Id</th><th>Oggetto</th><th>Azioni</th></tr><tr><td>1</td><td>Comunicazione generale</td><td>Rispondi</td></tr></table>','https://www.sintel.regione.lombardia.it/');
+  const rows=vm.runInContext('('+extractSintelListings.toString()+')()',vm.createContext(window));
+  assert.equal(rows.length,1);assert.equal(rows[0].num_rdo,'42');assert.equal(rows[0].deadlineRaw,'20/01/2027 12:00');
+  assert.equal(rows[0].publishedRaw,'');assert.equal(rows[0].openingRaw,'30/12/2026');
+});
 test('procedures sharing a portal landing page remain distinct by reference or CIG',()=>{
   const M=require('../monitor-core.js');
   const common={portalKey:'aqp',sourceUrl:'https://portal.example.invalid/',titolo:'Fornitura di sensori'};
