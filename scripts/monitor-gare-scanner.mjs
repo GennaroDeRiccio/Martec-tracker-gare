@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { collectPortal, inspectPortal, PortalError } from './monitor/adapters.mjs';
 import { archiveDocuments, storageUsage } from './monitor/storage.mjs';
+import { encryptDiagnostics } from './monitor/diagnostic-envelope.mjs';
 const require = createRequire(import.meta.url);
 const M = require('../monitor-core.js');
 
@@ -228,6 +229,12 @@ export async function main() {
       console.log(`Controllo portale: ${portal.key}; ${run.status}; tentativi ${run.attempts}; risultati ${run.count}; codice ${run.errorCode || 'none'}; punto ${run.failureLocation || 'none'}`);
     }
   } finally { await browser.close(); }
+  if(process.env.MONITOR_DEBUG==='1' && process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY) {
+    const keys=new Set(activePlans.map(p=>p.key));
+    const report=payload.runs.filter(r=>keys.has(r.portalKey)).map(r=>({portalKey:r.portalKey,status:r.status,
+      count:r.count,errorCode:r.errorCode,failureLocation:r.failureLocation,diagnostics:r.diagnostics,discovery:r.discovery}));
+    await fs.writeFile('.monitor-diagnostics.enc.json',JSON.stringify(encryptDiagnostics(report,process.env.MONITOR_DIAGNOSTICS_PUBLIC_KEY)),{mode:0o600});
+  }
   console.log(`Monitor salvato. Portali con errori o copertura parziale: ${failures}.`);
   if(failures) process.exitCode = 1;
 }

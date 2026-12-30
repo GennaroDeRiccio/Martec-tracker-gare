@@ -15,6 +15,10 @@ on:
         description: "Diagnostica riservata con dati di accesso rimossi"
         type: boolean
         default: false
+      diagnostic_public_key:
+        description: "Chiave pubblica temporanea SPKI base64 per diagnostica cifrata; nessuna chiave privata"
+        required: false
+        default: ""
   schedule:
     - cron: "0 9,13,17 * * *"
       timezone: "Europe/Rome"
@@ -55,6 +59,17 @@ jobs:
           # A delayed scheduled run must still recover publications.
           SCANNER_FORCE: "1"
           MONITOR_DEBUG: ${{ inputs.debug && '1' || '0' }}
+          MONITOR_DIAGNOSTICS_PUBLIC_KEY: ${{ inputs.diagnostic_public_key || '' }}
           MONITOR_PORTALS: ${{ inputs.portals || '' }}
           MONITOR_MAX_PAGES: ${{ inputs.max_pages || '0' }}
         run: node scripts/monitor-gare-scanner.mjs
+
+      - name: Save encrypted diagnostics
+        if: ${{ always() && inputs.debug && inputs.diagnostic_public_key != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-diagnostics-encrypted
+          path: .monitor-diagnostics.enc.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 1

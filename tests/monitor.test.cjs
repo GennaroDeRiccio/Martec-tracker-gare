@@ -4,6 +4,21 @@ const M = require('../monitor-core.js');
 const tender = (overrides={}) => ({portalKey:'cnr',portale:'CNR',titolo:'Fornitura sensori da laboratorio',ente:'CNR',
   sourceUrl:'https://www.urp.cnr.it/node/1',cig:'B123456789',scadenza:'2027-01-15',documents:[],...overrides});
 
+test('diagnostic artifact requires the recipient private key and never contains readable report data',async()=>{
+  const {generateKeyPairSync,privateDecrypt,createDecipheriv,constants}=require('node:crypto');
+  const {encryptDiagnostics}=await import('../scripts/monitor/diagnostic-envelope.mjs');
+  const pair=generateKeyPairSync('rsa',{modulusLength:3072});
+  const report={screenText:'PRIVATE TEST DIAGNOSTIC',count:6};
+  const envelope=encryptDiagnostics(report,pair.publicKey.export({format:'der',type:'spki'}).toString('base64'));
+  assert.equal(JSON.stringify(envelope).includes(report.screenText),false);
+  const key=privateDecrypt({key:pair.privateKey,padding:constants.RSA_PKCS1_OAEP_PADDING,oaepHash:'sha256'},Buffer.from(envelope.wrappedKey,'base64'));
+  const decipher=createDecipheriv('aes-256-gcm',key,Buffer.from(envelope.iv,'base64'));
+  decipher.setAuthTag(Buffer.from(envelope.tag,'base64'));
+  assert.deepEqual(JSON.parse(Buffer.concat([decipher.update(Buffer.from(envelope.ciphertext,'base64')),decipher.final()]).toString()),report);
+  const weak=generateKeyPairSync('rsa',{modulusLength:2048});
+  assert.throws(()=>encryptDiagnostics(report,weak.publicKey.export({format:'der',type:'spki'}).toString('base64')));
+});
+
 test('publication dates and first discovery use Italian civil time, not UTC',() => {
   assert.equal(M.day('2026-12-28T23:30:00Z'),'2026-12-29');
   assert.equal(M.day(undefined),'');
