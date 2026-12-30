@@ -41,6 +41,7 @@ export async function readSupplierArea({page,portal}) {
       const body=await page.locator('body').innerText();
       view.screenText=redactPortalScreen(body,portal.credentials);
       view.screenEnd=redactPortalScreen(body.slice(-1800),portal.credentials);
+      view.controls=await page.evaluate(()=>Array.from(document.querySelectorAll('button,a[title],input[type="image"],input[type="submit"]')).slice(0,30).map(el=>({tag:el.tagName,type:el.getAttribute('type'),id:el.id,title:el.getAttribute('title'),alt:el.getAttribute('alt'),label:el.getAttribute('aria-label'),text:(el.textContent || '').replace(/\s+/g,' ').trim().slice(0,80)})));
     }
     discovery.views.push(view);
   };
@@ -61,14 +62,14 @@ export async function readSupplierArea({page,portal}) {
   for(const source of navigationLists.slice(0,4)) {
     if(Date.now()>=(portal.deadline || Infinity)-5000)break;
     try{
-      const name=new RegExp('^\\s*'+source.label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i');
+      const name=new RegExp(source.label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
       const anchor=page.locator('a[href]').filter({hasText:name}).first();
-      if(!await anchor.count())continue;
-      if(await anchor.isVisible())await anchor.click({timeout:5000});
+      if(!await anchor.count())await page.goto(source.url,{referer:page.url(),waitUntil:'domcontentloaded',timeout:15000});
+      else if(await anchor.isVisible())await anchor.click({timeout:5000});
       else await anchor.evaluate(el=>el.click());
       await page.waitForLoadState('networkidle',{timeout:5000}).catch(()=>null);await checkInteractive(page);await recordView(source.label);
       if(portal.key==='sintel' && /^procedure$/i.test(source.label)) {
-        const search=page.getByRole('button',{name:/^Cerca$|^Avvia ricerca$/i}).first();
+        const search=page.getByRole('button',{name:/^Cerca$|^Ricerca$|^Avvia ricerca$/i}).or(page.getByRole('link',{name:/^Cerca$|^Ricerca$/i})).filter({visible:true}).first();
         if(await search.isVisible().catch(()=>false)) {
           await search.click({timeout:5000});await page.waitForLoadState('networkidle',{timeout:5000}).catch(()=>null);await checkInteractive(page);await recordView('Ricerca procedure');
         }
