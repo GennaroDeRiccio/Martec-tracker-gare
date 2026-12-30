@@ -91,7 +91,7 @@ export async function collectNet4market({page,portal,credentials,previous=[]}) {
   }
   await procurement.waitFor({state:'visible',timeout:12000}).catch(()=>null);
   if(await procurement.isVisible().catch(()=>false)) {await procurement.hover({timeout:3000}).catch(()=>null);await procurement.click({timeout:3000}).catch(()=>procurement.evaluate(el=>el.click()));}
-  const bandi=page.getByText(/^(?:BANDI DI GARA|Bandi e avvisi|GARE)$/i).filter({visible:true}).first();
+  const bandi=page.getByText(/^(?:Proc\. d.acquisto|BANDI DI GARA|Bandi e avvisi|GARE)$/i).filter({visible:true}).first();
   if(await bandi.isVisible().catch(()=>false))await bandi.click();
   await page.waitForFunction(()=>/Elenco bandi e avvisi/.test(document.body.innerText) || document.querySelector('.x-grid3-row'),null,{timeout:8000}).catch(()=>null);
   const rows=[...publicRows,...await page.evaluate(extractNet4marketListing)];

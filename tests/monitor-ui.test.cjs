@@ -259,6 +259,9 @@ test('SINTEL bounded search identifies date fields from their real row labels wi
   const window=domino.createWindow('<table><tr><td>Nome</td><td><input type="text" value="private"></td></tr><tr><td>Data Inizio - Dal giorno/ora<br>(Formato: dd/MM/yyyy HH:mm:ss)</td><td><input type="text"></td></tr><tr><td>Data Inizio - Al giorno/ora</td><td><input type="text"></td></tr><tr><td>Data Fine - Dal giorno/ora</td><td><input type="text"></td></tr></table>');
   const fields=vm.runInContext('('+sintelDateFields.toString()+')()',vm.createContext(window));
   assert.equal(fields.from,1);assert.equal(fields.to,2);assert.equal(JSON.stringify(fields).includes('private'),false);
+  const current=domino.createWindow('<div><label>Data Inizio</label><input type="text" name="startDateFrom" id="startDateFromId"><input type="text" name="startDateTo" id="startDateToId"></div>');
+  const direct=vm.runInContext('('+sintelDateFields.toString()+')()',vm.createContext(current));
+  assert.equal(direct.from,0);assert.equal(direct.to,1);
 });
 test('procedures sharing a portal landing page remain distinct by reference or CIG',()=>{
   const M=require('../monitor-core.js');

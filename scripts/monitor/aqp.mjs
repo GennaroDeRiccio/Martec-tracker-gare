@@ -1,4 +1,4 @@
-import {checkInteractive} from './adapters.mjs';
+import {checkInteractive,PortalError} from './adapters.mjs';
 // Read only tables shown inside the verified RdI/RdO/public-notice views.
 export function extractAqpListings() {
   const compact=value=>String(value || '').replace(/\s+/g,' ').trim(),result=[];
@@ -65,4 +65,34 @@ export async function readAqpDetails({page,portal,rows}) {
     if(returnToListFailed)break;
   }
   return read;
+}
+
+function receivesPointer(el) {
+  const r=el.getBoundingClientRect();if(!r.width || !r.height)return false;
+  const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+  return !!hit && (el===hit || el.contains(hit));
+}
+async function menuLink(page,title) {
+  for(const candidate of await page.getByTitle(title,{exact:true}).all()) {
+    await candidate.scrollIntoViewIfNeeded({timeout:1000}).catch(()=>null);
+    if(await candidate.evaluate(receivesPointer).catch(()=>false))return candidate;
+  }
+  return null;
+}
+export async function navigateAqpMenu({page,category,label}) {
+  // The navigation rail is fixed in the scanner's 1280x720 desktop viewport.
+  await page.mouse.move(30,150);
+  await page.waitForFunction(title=>Array.from(document.querySelectorAll('a[title]')).some(el=>{
+    if(el.title!==title)return false;const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return !!hit && (el===hit || el.contains(hit));
+  }),category,{timeout:1000}).catch(()=>null);
+  let parent=await menuLink(page,category);
+  if(!parent){await page.mouse.click(30,150);parent=await menuLink(page,category);}
+  if(!parent)throw new PortalError('layout','Menu AQP non raggiunto');
+  let target=await menuLink(page,label);
+  if(!target){await parent.click({timeout:2500});target=await menuLink(page,label);}
+  if(!target)throw new PortalError('layout','Sottomenu AQP non raggiunto');
+  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:8000}).catch(()=>null),target.click({timeout:3000})]);
+  await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>null);await checkInteractive(page);
+  return new RegExp(category==='RdI' ? 'rfi' : 'opportunity','i').test(new URL(page.url()).pathname);
 }

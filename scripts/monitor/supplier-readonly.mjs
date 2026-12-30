@@ -65,29 +65,26 @@ export async function readSupplierArea({page,portal}) {
   }
   for(const source of navigationLists.slice(0,4)) {
     if(portal.key==='sintel' && /comunicazioni/i.test(source.label))continue;
-    if(portal.key==='acquedottopugliese' && source.label==='RdO')continue;
+    if(portal.key==='acquedottopugliese') {
+      const names=source.label==='RdI' ? ['Elenco RDI','RDI per tutti'] : source.label==='Avvisi in Area Pubblica' ? ['Avvisi in Area Pubblica Correnti','Avvisi in Area Pubblica Passati'] : [];
+      for(const label of names) {
+        if(Date.now()>=(portal.deadline || Infinity)-20000)break;
+        try {
+          const {navigateAqpMenu}=await import('./aqp.mjs');
+          if(await navigateAqpMenu({page,category:source.label,label}))await recordView(label);
+          else (discovery.navigationUnconfirmed ||= []).push(label);
+        }catch(error){if(error.code==='interactive')throw error;(discovery.navigationUnconfirmed ||= []).push(label);}
+      }
+      continue;
+    }
     if(Date.now()>=(portal.deadline || Infinity)-5000)break;
     try{
-      if(portal.key==='acquedottopugliese')await page.mouse.move(30,150);
       const name=new RegExp(source.label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
       const anchor=page.locator('a[href]').filter({hasText:name}).first();
       if(!await anchor.count())await page.goto(source.url,{referer:page.url(),waitUntil:'domcontentloaded',timeout:15000});
       else if(await anchor.isVisible())await anchor.click({timeout:2500}).catch(()=>anchor.evaluate(el=>el.click()));
       else await anchor.evaluate(el=>el.click());
       await page.waitForLoadState('networkidle',{timeout:5000}).catch(()=>null);await checkInteractive(page);await recordView(source.label);
-      if(portal.key==='acquedottopugliese' && ['RdI','Avvisi in Area Pubblica'].includes(source.label)) {
-        const names=source.label==='RdI' ? ['Elenco RDI','RDI per tutti'] : ['Avvisi in Area Pubblica Correnti','Avvisi in Area Pubblica Passati'];
-        for(const label of names) {
-          if(Date.now()>=(portal.deadline || Infinity)-10000)break;
-          await page.mouse.move(30,150);
-          const category=page.getByTitle(source.label,{exact:true}).first();
-          const sub=page.getByTitle(label,{exact:true}).first();
-          if(!await sub.isVisible().catch(()=>false) && await category.count())await category.click({timeout:2000}).catch(()=>category.evaluate(el=>el.click()));
-          if(!await sub.count())continue;
-          await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:8000}).catch(()=>null),sub.click({timeout:2000}).catch(()=>sub.evaluate(el=>el.click()))]);
-          await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>null);await checkInteractive(page);await recordView(label);
-        }
-      }
       if(portal.key==='sintel' && /^procedure$/i.test(source.label)) {
         const search=page.getByRole('button',{name:/^Trova$|^Cerca$|^Ricerca$|^Avvia ricerca$/i}).or(page.getByRole('link',{name:/^Cerca$|^Ricerca$/i})).filter({visible:true}).first();
         if(await search.isVisible().catch(()=>false)) {
