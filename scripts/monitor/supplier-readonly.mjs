@@ -42,6 +42,9 @@ export async function readSupplierArea({page,portal}) {
       view.screenText=redactPortalScreen(body,portal.credentials);
       view.screenEnd=redactPortalScreen(body.slice(-1800),portal.credentials);
       view.controls=await page.evaluate(()=>Array.from(document.querySelectorAll('button,a[title],input[type="image"],input[type="submit"]')).slice(0,30).map(el=>({tag:el.tagName,type:el.getAttribute('type'),id:el.id,title:el.getAttribute('title'),alt:el.getAttribute('alt'),label:el.getAttribute('aria-label'),text:(el.textContent || '').replace(/\s+/g,' ').trim().slice(0,80)})));
+      view.controls=view.controls.map(c=>Object.fromEntries(Object.entries(c).map(([k,v])=>[k,typeof v==='string' ? redactPortalScreen(v,portal.credentials) : v])));
+      view.submitButtons=[];
+      for(const button of (await page.locator('input[type="submit"],button').all()).slice(0,10))view.submitButtons.push(redactPortalScreen(await button.ariaSnapshot(),portal.credentials));
     }
     discovery.views.push(view);
   };
@@ -55,6 +58,22 @@ export async function readSupplierArea({page,portal}) {
         if(await all.isVisible().catch(()=>false)) {
           await all.click({timeout:5000});await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>null);await checkInteractive(page);
           await recordView('RDO per tutti');
+          if(process.env.MONITOR_DEBUG==='1' && rows.length && Date.now()<(portal.deadline || Infinity)-25000) {
+            const first=rows[0],id=new URL(first.sourceUrl).searchParams.get('rfqId');
+            if(id && /^rfq_\d+$/.test(id)) {
+              const link=page.locator('a[href*='+JSON.stringify(id)+']').first();
+              if(await link.isVisible().catch(()=>false)) {
+                const context=page.context(),popup=context.waitForEvent('page',{timeout:1500}).catch(()=>null);
+                await link.click({timeout:5000});const detail=await popup || page;
+                await detail.waitForLoadState('domcontentloaded',{timeout:10000}).catch(()=>null);await checkInteractive(detail);
+                const {redactPortalScreen}=await import('../monitor-gare-scanner.mjs');
+                const text=await detail.locator('body').innerText();
+                discovery.detailPreview={reference:first.num_rdo,screenText:redactPortalScreen(text,portal.credentials),screenEnd:redactPortalScreen(text.slice(-1800),portal.credentials),
+                  headers:await detail.locator('th,[role="columnheader"]').allTextContents()};
+                if(detail!==page)await detail.close();else await page.goBack({waitUntil:'domcontentloaded',timeout:12000});
+              }
+            }
+          }
         }
       }
     }catch(error){if(error.code==='interactive')throw error;}
@@ -65,7 +84,7 @@ export async function readSupplierArea({page,portal}) {
       const name=new RegExp(source.label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
       const anchor=page.locator('a[href]').filter({hasText:name}).first();
       if(!await anchor.count())await page.goto(source.url,{referer:page.url(),waitUntil:'domcontentloaded',timeout:15000});
-      else if(await anchor.isVisible())await anchor.click({timeout:5000});
+      else if(await anchor.isVisible())await anchor.click({timeout:2500}).catch(()=>anchor.evaluate(el=>el.click()));
       else await anchor.evaluate(el=>el.click());
       await page.waitForLoadState('networkidle',{timeout:5000}).catch(()=>null);await checkInteractive(page);await recordView(source.label);
       if(portal.key==='sintel' && /^procedure$/i.test(source.label)) {
